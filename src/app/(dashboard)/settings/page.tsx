@@ -2,7 +2,6 @@
 
 import { Suspense, useMemo, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 
 import { useAuth } from '@/hooks/use-auth';
 import { canAccessSettingsSection } from '@/lib/auth/workspace-access';
@@ -13,7 +12,8 @@ import { ProfileForm } from '@/components/settings/profile-form';
 import { SecurityPanel } from '@/components/settings/security-panel';
 import { AppearancePanel } from '@/components/settings/appearance-panel';
 import { WhatsAppConfig } from '@/components/settings/whatsapp-config';
-import { TemplateManager } from '@/components/settings/template-manager';
+import { UauSettings } from '@/components/settings/uau-settings';
+import { BrevoSettings } from '@/components/settings/brevo-settings';
 import { QuickRepliesManager } from '@/components/settings/quick-replies-manager';
 import { FieldsAndTagsPanel } from '@/components/settings/fields-and-tags-panel';
 import { DealsSettings } from '@/components/settings/deals-settings';
@@ -46,7 +46,6 @@ function SettingsPageInner() {
   const searchParams = useSearchParams();
   const { defaultCurrency, accountRole } = useAuth();
   const { mode } = useTheme();
-  const t = useTranslations('Settings');
 
   // The URL (`?tab=`) is the single source of truth for the active
   // section — deep-linkable, and it keeps the existing links in the
@@ -55,7 +54,11 @@ function SettingsPageInner() {
   const requestedSection = resolveSection(searchParams.get('tab'));
   const section = accountRole && canAccessSettingsSection(accountRole, requestedSection) ? requestedSection : 'profile';
 
-  const go = (next: SettingsSection) => {
+  const go = (next: SettingsSection | 'templates') => {
+    if (next === 'templates') {
+      router.push('/campaigns/templates');
+      return;
+    }
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', next);
     router.replace(`/settings?${params.toString()}`, { scroll: false });
@@ -78,7 +81,7 @@ function SettingsPageInner() {
     security: <SecurityPanel />,
     appearance: <AppearancePanel />,
     whatsapp: <WhatsAppConfig />,
-    templates: <TemplateManager />,
+    integrations: <div className="space-y-6"><UauSettings /><BrevoSettings /></div>,
     'quick-replies': <QuickRepliesManager />,
     fields: <FieldsAndTagsPanel />,
     inbox: <InboxSettings />,
@@ -88,19 +91,12 @@ function SettingsPageInner() {
   };
 
   return (
-    <div>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t('pageTitle')}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('pageDesc')}
-        </p>
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+      <aside className="border-border bg-card shrink-0 border-b pt-3 lg:flex lg:w-60 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-b-0">
         <SettingsRail active={section} onSelect={go} hints={hints} />
-        <div className="min-w-0">{panel[section]}</div>
+      </aside>
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        {panel[section]}
       </div>
     </div>
   );

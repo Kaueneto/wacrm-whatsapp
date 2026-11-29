@@ -1,10 +1,11 @@
-"use client";
+'use client';
 
-import { useSyncExternalStore } from "react";
-import { Toaster } from "sonner";
+import { useSyncExternalStore } from 'react';
+import { Toaster } from 'sonner';
 
-import { useTheme } from "@/hooks/use-theme";
-import { DEFAULT_MODE } from "@/lib/themes";
+import { useTheme } from '@/hooks/use-theme';
+import { DEFAULT_MODE } from '@/lib/themes';
+import styles from './themed-toaster.module.css';
 
 // Returns false during SSR and the first hydration render, true after —
 // the sanctioned (warning-free, no setState-in-effect) way to diverge
@@ -15,7 +16,7 @@ function useIsClient() {
   return useSyncExternalStore(
     noopSubscribe,
     () => true,
-    () => false,
+    () => false
   );
 }
 
@@ -39,11 +40,13 @@ export function ThemedToaster() {
     <Toaster
       theme={isClient ? mode : DEFAULT_MODE}
       position="top-right"
+      richColors
+      closeButton
       toastOptions={{
-        style: {
-          background: "var(--popover)",
-          border: "1px solid var(--border)",
-          color: "var(--popover-foreground)",
+        classNames: {
+          toast: styles.toast,
+          description: styles.description,
+          closeButton: styles.closeButton,
         },
       }}
     />

@@ -33,6 +33,7 @@
  */
 
 import { supabaseAdmin } from "./admin-client";
+import { MetaApiError } from '@/lib/whatsapp/meta-api';
 import {
   engineSendInteractiveButtons,
   engineSendInteractiveList,
@@ -45,12 +46,16 @@ import { removeContactTag } from "@/lib/contacts/tag-write";
 import { checkRunTimeout, markRunTimedOut, type RunTimeoutCheck } from "./timeout";
 import {
   type CollectInputNodeConfig,
+  type CollectMessagesNodeConfig,
+  type SendEmailNodeConfig,
   type ConditionNodeConfig,
   type DispatchInboundInput,
   type DispatchInboundResult,
   type FlowNodeRow,
   type FlowRow,
   type FlowRunRow,
+  type HandoffNodeConfig,
+  type AiAssistantNodeConfig,
   type ParsedInbound,
   type SendButtonsNodeConfig,
   type SendListNodeConfig,
@@ -62,6 +67,10 @@ import {
   AUTO_ADVANCING_NODE_TYPES,
   MAX_NODES_PER_ADVANCE,
 } from "./types";
+import { handoffFlowAi, type FlowAiContext } from '@/lib/ai/flow-session';
+import { getT } from '@/lib/i18n/translate';
+import { deliverFlowEmail, readFlowPdf } from './email-delivery';
+import { collectionDoneId, isCollectionDone, validInactivity, WAITING_NODE_TYPES } from './collection';
 
 // ============================================================
 // Pure helpers — extracted so engine.test.ts can exercise them
@@ -130,6 +139,7 @@ export function matchesKeywordTrigger(
  * silently breaks the author who keyed on it.
  */
 export function entryTriggerTexts(message: ParsedInbound): string[] {
+  if (message.kind === 'document') return [];
   if (message.kind === "text") return [message.text];
   return [...new Set([message.reply_title, message.reply_id])].filter(
     (v): v is string => Boolean(v && v.trim()),
@@ -151,6 +161,7 @@ export function closureForActiveRun(args: {
   flow: Pick<FlowRow, "status" | "fallback_policy"> | null;
   nodeKeys: ReadonlySet<string> | { has(key: string): boolean };
   now: Date;
+  managedInactivity?: boolean;
 }): ActiveRunClosure | null {
   if (!args.flow || args.flow.status !== "active") {
     return { kind: "cancel", reason: "flow_not_active" };
@@ -160,7 +171,7 @@ export function closureForActiveRun(args: {
     args.flow.fallback_policy,
     args.now,
   );
-  if (check.timedOut) return { kind: "timeout", check };
+  if (check.timedOut && !args.managedInactivity) return { kind: "timeout", check };
   if (!args.run.current_node_key) {
     return { kind: "fail", reason: "active_run_missing_current_node" };
   }
@@ -175,13 +186,13 @@ export function isSuspending(node_type: string): boolean {
   return (
     node_type === "send_buttons" ||
     node_type === "send_list" ||
-    node_type === "collect_input"
+    node_type === "collect_input" || node_type === 'collect_file' || node_type === 'collect_messages'
   );
 }
 
 /** Nodes that end the run. */
 export function isTerminal(node_type: string): boolean {
-  return node_type === "handoff" || node_type === "end";
+  return node_type === "handoff" || node_type === "ai_assistant" || node_type === "end";
 }
 
 /**
@@ -497,21 +508,44 @@ async function executeHandoff(
   run: FlowRunRow,
   node: FlowNodeRow,
 ): Promise<void> {
-  const cfg = node.config as { assign_to?: string; note?: string };
+  const cfg = node.config as HandoffNodeConfig;
+  let assignedTo = cfg.assign_to || null;
+  if (cfg.mode) {
+    if (!["queue", "team_queue", "round_robin", "specific"].includes(cfg.mode)) {
+      throw new Error("Invalid handoff routing mode");
+    }
+    if (!run.contact_id || !run.conversation_id) {
+      throw new Error("Handoff routing requires a conversation and contact");
+    }
+    const { data, error } = await db.rpc("route_support_conversation", {
+      p_account_id: run.account_id,
+      p_contact_id: run.contact_id,
+      p_team_id: cfg.team_id || null,
+      p_agent_id: cfg.mode === "specific" ? cfg.assign_to || null : null,
+      p_mode: cfg.mode,
+    });
+    if (error) throw new Error(error.message);
+    assignedTo = data;
+  }
   const convUpdate: Record<string, unknown> = {
     status: "pending",
+    ai_autoreply_disabled: true,
     updated_at: new Date().toISOString(),
   };
-  if (cfg.assign_to) convUpdate.assigned_agent_id = cfg.assign_to;
+  if (!cfg.mode && cfg.assign_to) convUpdate.assigned_agent_id = cfg.assign_to;
   if (run.conversation_id) {
-    await db
+    const { error } = await db
       .from("conversations")
       .update(convUpdate)
-      .eq("id", run.conversation_id);
+      .eq("id", run.conversation_id)
+      .eq("account_id", run.account_id);
+    if (error) throw new Error(error.message);
   }
   await logEvent(db, run.id, "handoff", node.node_key, {
-    note: cfg.note ?? null,
-    assigned_to: cfg.assign_to ?? null,
+    note: cfg.note ? interpolateVars(cfg.note, run.vars) : null,
+    assigned_to: assignedTo,
+    team_id: cfg.team_id || null,
+    mode: cfg.mode ?? null,
   });
   await endRun(db, run.id, "handed_off", "handoff_node");
 }
@@ -711,7 +745,47 @@ async function advanceFromNodeKey(
       currentKey = cfg.next_node_key;
       continue;
     }
-    if (node.node_type === "collect_input") {
+    if (node.node_type === 'collect_messages') {
+      const cfg = node.config as unknown as CollectMessagesNodeConfig;
+      const started = await db.rpc('begin_flow_collection', {
+        p_run: run.id, p_account: run.account_id, p_node: node.node_key,
+        p_expected: run.current_node_key, p_seq: run.transition_seq ?? 0,
+      });
+      if (started.error) {
+        await logEvent(db, run.id, 'error', node.node_key, { reason: 'collection_start_failed' });
+        await endRun(db, run.id, 'failed', 'collection_start_failed');
+        return { outcome: 'completed' };
+      }
+      if (!started.data) return { outcome: 'advanced' };
+      Object.assign(run, started.data);
+      try {
+        await engineSendInteractiveButtons({ accountId: run.account_id, userId: run.user_id,
+          conversationId: run.conversation_id!, contactId: run.contact_id!,
+          bodyText: interpolateVars(cfg.prompt_text, run.vars),
+          buttons: [{ id: collectionDoneId(run.collection_token!), title: cfg.done_label }],
+        });
+      } catch {
+        await endRun(db, run.id, 'failed', 'collection_prompt_failed');
+        return { outcome: 'completed' };
+      }
+      return { outcome: 'advanced' };
+    }
+    if (node.node_type === 'send_email') {
+      const cfg = node.config as unknown as SendEmailNodeConfig;
+      try {
+        const messageId = await deliverFlowEmail(db, run, node.node_key, {
+          ...cfg, subject: interpolateVars(cfg.subject, run.vars), text: interpolateVars(cfg.text, run.vars),
+        });
+        await logEvent(db, run.id, 'node_entered', node.node_key, { email_state: 'accepted', provider_message_id: messageId });
+        currentKey = cfg.next_node_key;
+      } catch {
+        await logEvent(db, run.id, 'error', node.node_key, { reason: 'email_not_confirmed', failure_next: cfg.failure_next });
+        if (!cfg.failure_next) { await endRun(db, run.id, 'failed', 'email_not_confirmed'); return { outcome: 'completed' }; }
+        currentKey = cfg.failure_next;
+      }
+      continue;
+    }
+    if (node.node_type === "collect_input" || node.node_type === 'collect_file') {
       // Send the prompt and suspend. Customer's next TEXT reply will
       // wake us up via handleReplyForActiveRun's collect_input branch.
       const cfg = node.config as unknown as CollectInputNodeConfig;
@@ -853,6 +927,7 @@ async function advanceFromNodeKey(
         await logEvent(db, run.id, "error", node.node_key, {
           reason: "send_list_failed",
           detail: err instanceof Error ? err.message : String(err),
+          ...(err instanceof MetaApiError ? { meta_code: err.code, meta_details: err.details } : {}),
         });
         await endRun(db, run.id, "failed", "send_list_failed");
         return { outcome: "completed" };
@@ -870,9 +945,52 @@ async function advanceFromNodeKey(
       }
       return { outcome: "advanced" };
     }
+    if (node.node_type === 'ai_assistant') {
+      const cfg = node.config as unknown as AiAssistantNodeConfig;
+      const context: FlowAiContext = {
+        kind: 'flow', flow_run_id: run.id, node_key: node.node_key,
+        instructions: interpolateVars(cfg.instructions || '', run.vars),
+        note: interpolateVars(cfg.note || '', run.vars),
+        handoff_mode: cfg.handoff_mode,
+        fallback_message: interpolateVars(cfg.fallback_message, run.vars),
+      };
+      try {
+        const { data, error } = await db.rpc('start_flow_ai', {
+          p_account_id: run.account_id, p_conversation_id: run.conversation_id,
+          p_team_id: cfg.team_id, p_context: context,
+        });
+        if (error) throw new Error(error.message);
+        if (data === true) {
+          await engineSendText({ accountId: run.account_id, userId: run.user_id,
+            conversationId: run.conversation_id!, contactId: run.contact_id!,
+            text: interpolateVars(cfg.welcome_message, run.vars) });
+        } else {
+          await handoffFlowAi({ db, accountId: run.account_id, conversationId: run.conversation_id!,
+            contactId: run.contact_id!, userId: run.user_id, context, summary: getT('FlowAi')('unavailable') });
+        }
+        await logEvent(db, run.id, 'handoff', node.node_key, { destination: data === true ? 'ai' : 'human', team_id: cfg.team_id, note: context.note });
+        await endRun(db, run.id, 'handed_off', 'ai_assistant_node');
+        return { outcome: 'handed_off' };
+      } catch (error) {
+        await logEvent(db, run.id, 'error', node.node_key, { reason: 'ai_handoff_failed', detail: error instanceof Error ? error.message : String(error) });
+        // If activation succeeded but sending the greeting failed, return to the team.
+        await handoffFlowAi({ db, accountId: run.account_id, conversationId: run.conversation_id!, contactId: run.contact_id!, userId: run.user_id, context, summary: getT('FlowAi')('provider_error') }).catch((handoffError) => console.error('[flow ai] handoff failed:', handoffError));
+        await endRun(db, run.id, 'failed', 'ai_handoff_failed');
+        return { outcome: 'completed' };
+      }
+    }
     if (node.node_type === "handoff") {
-      await executeHandoff(db, run, node);
-      return { outcome: "handed_off" };
+      try {
+        await executeHandoff(db, run, node);
+        return { outcome: "handed_off" };
+      } catch (err) {
+        await logEvent(db, run.id, "error", node.node_key, {
+          reason: "handoff_failed",
+          detail: err instanceof Error ? err.message : String(err),
+        });
+        await endRun(db, run.id, "failed", "handoff_failed");
+        return { outcome: "completed" };
+      }
     }
     if (node.node_type === "end") {
       await logEvent(db, run.id, "completed", node.node_key);
@@ -1022,14 +1140,17 @@ export async function dispatchInboundToFlows(
         loadAllNodes(db, activeRun.flow_id),
       ]);
       const now = new Date();
+      const waitingNode = nodes.get(activeRun.current_node_key ?? '');
+      const inactivity = waitingNode?.config.inactivity as { enabled?: boolean } | undefined;
       const closure = closureForActiveRun({
         run: activeRun,
         flow: runFlow,
         nodeKeys: nodes,
         now,
+        managedInactivity: !!waitingNode && WAITING_NODE_TYPES.has(waitingNode.node_type) && inactivity?.enabled === true && validInactivity(inactivity),
       });
       if (!closure) {
-        return handleReplyForActiveRun(
+        return await handleReplyForActiveRun(
           db,
           activeRun,
           runFlow!,
@@ -1052,7 +1173,7 @@ export async function dispatchInboundToFlows(
       return { consumed: false, outcome: "no_match" };
     }
     const nodes = await loadAllNodes(db, flow.id);
-    return startNewRun(db, flow, input, nodes);
+    return await startNewRun(db, flow, input, nodes);
   } catch (err) {
     console.error(
       "[flows] dispatchInboundToFlows threw:",
@@ -1079,14 +1200,43 @@ async function handleReplyForActiveRun(
   // table. Length is enough for "did they actually reply?" debugging;
   // for the captured value itself, the `node_entered` event already
   // records `captured_key` + `captured_length` after the var is stored.
-  await logEvent(db, run.id, "reply_received", run.current_node_key, {
+  const currentNode = nodes.get(run.current_node_key!)!;
+  // The collection RPC records accepted replies atomically with the buffer.
+  if (currentNode.node_type !== 'collect_messages') await logEvent(db, run.id, "reply_received", run.current_node_key, {
     meta_message_id: message.meta_message_id,
     reply_kind: message.kind,
     reply_id: message.kind === "interactive_reply" ? message.reply_id : null,
     text_length: message.kind === "text" ? message.text.length : null,
   });
 
-  const currentNode = nodes.get(run.current_node_key!)!;
+  if (currentNode.node_type === 'collect_messages') {
+    const cfg = currentNode.config as unknown as CollectMessagesNodeConfig;
+    const finishing = isCollectionDone(message, run.collection_token ?? '', cfg.done_keyword);
+    // Older completion buttons must not finish a new visit to the same node.
+    if (message.kind === 'interactive_reply' && !finishing) return { consumed: true, flow_run_id: run.id, outcome: 'no_match' };
+    if (message.kind === 'document') {
+      await engineSendText({ accountId: run.account_id, userId: run.user_id, conversationId: run.conversation_id!, contactId: run.contact_id!, text: 'Nesta etapa, envie suas informações por texto. Quando terminar, use o botão de conclusão.' });
+      return { consumed: true, flow_run_id: run.id, outcome: 'advanced' };
+    }
+    const result = await db.rpc('record_flow_collection', { p_run: run.id, p_account: run.account_id,
+      p_node: currentNode.node_key, p_token: run.collection_token, p_message: message.meta_message_id,
+      p_text: message.kind === 'text' ? message.text : '', p_finish: finishing });
+    if (result.error) throw new Error('Falha ao guardar as mensagens da coleta.');
+    const saved = result.data as { state: string; run?: FlowRunRow } | null;
+    if (!saved || saved.state === 'lost' || saved.state === 'duplicate') return lostReplyRace(db, run, currentNode.node_key);
+    if (saved.run) Object.assign(run, saved.run);
+    if (saved.state === 'finished') {
+      const outcome = await advanceFromNodeKey(db, run, cfg.next_node_key, nodes);
+      return { consumed: true, flow_run_id: run.id, outcome: outcome.outcome };
+    }
+    if (saved.state === 'empty' || saved.state === 'limit') {
+      await engineSendInteractiveButtons({ accountId: run.account_id, userId: run.user_id,
+        conversationId: run.conversation_id!, contactId: run.contact_id!,
+        bodyText: saved.state === 'empty' ? 'Envie pelo menos uma mensagem de texto antes de concluir.' : 'A coleta aceita até 30 mensagens e 12 mil caracteres. Esta última mensagem não foi adicionada à coleta. Você pode concluir ou enviar um texto menor.',
+        buttons: [{ id: collectionDoneId(run.collection_token!), title: cfg.done_label }] });
+    }
+    return { consumed: true, flow_run_id: run.id, outcome: 'advanced' };
+  }
 
   // Two ways a reply can advance:
   //   1. Interactive button/list tap on a send_buttons/send_list node.
@@ -1094,6 +1244,20 @@ async function handleReplyForActiveRun(
   //
   // Everything else falls through to the fallback policy below.
   let matched: string | null = null;
+  if (message.kind === 'document' && currentNode.node_type === 'collect_file') {
+    const cfg = currentNode.config as unknown as CollectInputNodeConfig;
+    let file;
+    try { file = await readFlowPdf(db, run, message.meta_message_id, true); }
+    catch {
+      await engineSendText({ accountId: run.account_id, userId: run.user_id, conversationId: run.conversation_id!, contactId: run.contact_id!, text: 'Não consegui guardar este documento. Envie um PDF válido de até 5 MB ou solicite atendimento humano.' });
+      return { consumed: true, flow_run_id: run.id, outcome: 'fallback_fired' };
+    }
+    const vars = { ...run.vars, [cfg.var_key]: file.id };
+    if (!(await claimReplyTransition(db, run, cfg.next_node_key, { vars }))) return lostReplyRace(db, run, currentNode.node_key);
+    run.vars = vars;
+    const outcome = await advanceFromNodeKey(db, run, cfg.next_node_key, nodes);
+    return { consumed: true, flow_run_id: run.id, outcome: outcome.outcome };
+  }
   if (
     message.kind === "interactive_reply" &&
     (currentNode.node_type === "send_buttons" ||
@@ -1176,7 +1340,7 @@ async function handleReplyForActiveRun(
         await sendButtonsAndSuspend(db, run, currentNode);
       } else if (currentNode.node_type === "send_list") {
         await sendListAndSuspend(db, run, currentNode);
-      } else if (currentNode.node_type === "collect_input") {
+      } else if (currentNode.node_type === "collect_input" || currentNode.node_type === 'collect_file') {
         // Customer typed something we couldn't accept (empty after trim,
         // or var_key missing — rare). Re-send the prompt so they try again.
         const cfg = currentNode.config as unknown as CollectInputNodeConfig;

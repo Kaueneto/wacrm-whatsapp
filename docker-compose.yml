@@ -1,6 +1,24 @@
 name: wacrm
 
 services:
+  flow-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: ['npm', 'run', 'worker:flows']
+    env_file:
+      - .env.local
+    restart: unless-stopped
+    stop_grace_period: 45s
+  collection-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: ['npm', 'run', 'worker:collections']
+    env_file:
+      - .env.local
+    restart: unless-stopped
+    stop_grace_period: 30m
   campaign-worker:
     build:
       context: .

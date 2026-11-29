@@ -22,6 +22,8 @@
 // Node configs (discriminated union by node_type)
 // ============================================================
 
+import type { InactivityConfig } from './collection';
+
 export interface StartNodeConfig {
   /** Stable node_key of the first real node to advance to. */
   next_node_key: string;
@@ -35,6 +37,7 @@ export interface SendMessageNodeConfig {
 }
 
 export interface SendButtonsNodeConfig {
+  inactivity?: InactivityConfig;
   text: string;
   /** Optional header / footer lines around the buttons. */
   header_text?: string;
@@ -51,6 +54,7 @@ export interface SendButtonsNodeConfig {
 }
 
 export interface SendListNodeConfig {
+  inactivity?: InactivityConfig;
   text: string;
   /** Label of the tap-to-expand button on the message bubble. */
   button_label: string;
@@ -98,6 +102,11 @@ export interface SendMediaNodeConfig {
 }
 
 export interface HandoffNodeConfig {
+  /** Editor selection; a destination department must be completed with a team. */
+  department_id?: string;
+  /** Omitted on legacy nodes to preserve their current assignment. */
+  mode?: "queue" | "team_queue" | "round_robin" | "specific";
+  team_id?: string;
   /** Optional internal note written to flow_run_events.payload.note. */
   note?: string;
   /**
@@ -105,6 +114,16 @@ export interface HandoffNodeConfig {
    * node fires. Leave unset to flip the status without assignment.
    */
   assign_to?: string;
+}
+
+export interface AiAssistantNodeConfig {
+  department_id?: string;
+  team_id: string;
+  welcome_message: string;
+  instructions?: string;
+  note?: string;
+  handoff_mode: 'queue' | 'round_robin';
+  fallback_message: string;
 }
 
 /**
@@ -117,6 +136,7 @@ export interface HandoffNodeConfig {
  * v2 will start enforcing.
  */
 export interface CollectInputNodeConfig {
+  inactivity?: InactivityConfig;
   /** Prompt text sent to the customer before they reply. */
   prompt_text: string;
   /**
@@ -134,6 +154,24 @@ export interface CollectInputNodeConfig {
   regex?: string;
   /** Node to advance to after capture. */
   next_node_key: string;
+}
+
+/** Receives a PDF up to 5 MB; vars[var_key] stores the scoped message UUID. */
+export type CollectFileNodeConfig = Pick<CollectInputNodeConfig, 'prompt_text' | 'var_key' | 'next_node_key' | 'inactivity'>;
+
+export interface CollectMessagesNodeConfig extends CollectFileNodeConfig {
+  done_label: string;
+  done_keyword: string;
+}
+
+export interface SendEmailNodeConfig {
+  to: string;
+  subject: string;
+  text: string;
+  /** Name of a variable populated by collect_file; empty means no attachment. */
+  attachment_var?: string;
+  next_node_key: string;
+  failure_next: string;
 }
 
 export type ConditionOperator =
@@ -191,9 +229,13 @@ export type FlowNodeConfig =
   | { node_type: "send_list"; config: SendListNodeConfig }
   | { node_type: "send_media"; config: SendMediaNodeConfig }
   | { node_type: "collect_input"; config: CollectInputNodeConfig }
+  | { node_type: "collect_file"; config: CollectFileNodeConfig }
+  | { node_type: "collect_messages"; config: CollectMessagesNodeConfig }
+  | { node_type: "send_email"; config: SendEmailNodeConfig }
   | { node_type: "condition"; config: ConditionNodeConfig }
   | { node_type: "set_tag"; config: SetTagNodeConfig }
   | { node_type: "handoff"; config: HandoffNodeConfig }
+  | { node_type: "ai_assistant"; config: AiAssistantNodeConfig }
   | { node_type: "end"; config: EndNodeConfig };
 
 export type FlowNodeType = FlowNodeConfig["node_type"];
@@ -242,6 +284,7 @@ export interface FlowRow {
   last_executed_at: string | null;
   created_at: string;
   updated_at: string;
+  last_edited_at: string | null;
 }
 
 export interface FlowNodeRow {
@@ -256,6 +299,8 @@ export interface FlowNodeRow {
 }
 
 export interface FlowRunRow {
+  collection_token?: string | null;
+  collection_parts?: { id: string; text: string }[];
   id: string;
   flow_id: string;
   /** Tenancy. Matches flows.account_id; NOT NULL post-017. */
@@ -317,6 +362,7 @@ export const DEFAULT_FALLBACK_POLICY: FlowFallbackPolicy = {
  * runner; keeps the runner free of any WhatsApp-API specifics.
  */
 export type ParsedInbound =
+  | { kind: 'document'; meta_message_id: string }
   | {
       kind: "text";
       /** The user's typed message body. */
@@ -378,6 +424,7 @@ export const AUTO_ADVANCING_NODE_TYPES: ReadonlySet<string> = new Set([
   "start",
   "send_message",
   "send_media",
+  "send_email",
   "condition",
   "set_tag",
 ]);

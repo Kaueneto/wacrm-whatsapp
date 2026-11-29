@@ -28,6 +28,9 @@ import {
   Tag,
   UserPlus,
   Workflow,
+  Bot,
+  Mail,
+  FileInput,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -47,9 +50,13 @@ export type NodeType =
   | 'send_list'
   | 'send_media'
   | 'collect_input'
+  | 'collect_file'
+  | 'collect_messages'
+  | 'send_email'
   | 'condition'
   | 'set_tag'
   | 'handoff'
+  | 'ai_assistant'
   | 'end';
 
 export interface BuilderNode {
@@ -139,6 +146,24 @@ export const NODE_META: Record<
     color: 'text-fuchsia-400',
     category: 'logic',
   },
+  collect_messages: {
+    slugSeed: 'Collect messages',
+    icon: Inbox,
+    color: 'text-teal-400',
+    category: 'logic',
+  },
+  collect_file: {
+    slugSeed: 'Receive PDF',
+    icon: FileInput,
+    color: 'text-teal-400',
+    category: 'logic',
+  },
+  send_email: {
+    slugSeed: 'Send email',
+    icon: Mail,
+    color: 'text-sky-400',
+    category: 'messaging',
+  },
   set_tag: {
     slugSeed: 'Tag contact',
     icon: Tag,
@@ -149,6 +174,12 @@ export const NODE_META: Record<
     slugSeed: 'Handoff to agent',
     icon: UserPlus,
     color: 'text-amber-400',
+    category: 'flow',
+  },
+  ai_assistant: {
+    slugSeed: 'Transfer to AI',
+    icon: Bot,
+    color: 'text-violet-400',
     category: 'flow',
   },
   end: {
@@ -193,9 +224,13 @@ const NODE_HUE: Record<NodeType, { l: number; c: number; h: number }> = {
   send_list: { l: 0.62, c: 0.15, h: 277 }, // indigo
   send_media: { l: 0.65, c: 0.12, h: 210 }, // sky
   collect_input: { l: 0.65, c: 0.1, h: 185 }, // teal — capture
+  collect_messages: { l: 0.65, c: 0.1, h: 170 },
+  collect_file: { l: 0.65, c: 0.1, h: 180 },
+  send_email: { l: 0.62, c: 0.16, h: 240 },
   condition: { l: 0.72, c: 0.15, h: 65 }, // amber — a fork in the road
   set_tag: { l: 0.65, c: 0.15, h: 350 }, // pink
   handoff: { l: 0.65, c: 0.17, h: 16 }, // rose — hands off
+  ai_assistant: { l: 0.65, c: 0.17, h: 300 },
   end: { l: 0.55, c: 0.01, h: 260 }, // neutral grey — terminal
 };
 
@@ -340,7 +375,10 @@ export function summarizeNode(
       }
       return rowCount > 0
         ? t
-          ? t('optionsAcrossSections', { rowCount, sectionCount: sections.length })
+          ? t('optionsAcrossSections', {
+              rowCount,
+              sectionCount: sections.length,
+            })
           : `${rowCount} option${rowCount === 1 ? '' : 's'} across ${sections.length} section${sections.length === 1 ? '' : 's'}`
         : null;
     }
@@ -351,14 +389,24 @@ export function summarizeNode(
       const url = typeof cfg.media_url === 'string' ? cfg.media_url : '';
       const caption = typeof cfg.caption === 'string' ? cfg.caption : '';
       const label = mediaType
-        ? t ? t(mediaType) || (mediaType.charAt(0).toUpperCase() + mediaType.slice(1)) : mediaType.charAt(0).toUpperCase() + mediaType.slice(1)
-        : t ? t('media') : 'Media';
-      if (!url) return t ? t('noFile', { label }) : `${label} (no file uploaded)`;
+        ? t
+          ? t(mediaType) ||
+            mediaType.charAt(0).toUpperCase() + mediaType.slice(1)
+          : mediaType.charAt(0).toUpperCase() + mediaType.slice(1)
+        : t
+          ? t('media')
+          : 'Media';
+      if (!url)
+        return t ? t('noFile', { label }) : `${label} (no file uploaded)`;
       const name = filename || url.split('/').pop() || 'file';
       return caption
         ? `${label}: ${truncate(name, 30)} · ${truncate(caption, 40)}`
         : `${label}: ${truncate(name, 60)}`;
     }
+    case 'send_email':
+      return typeof cfg.subject === 'string' ? truncate(cfg.subject) : null;
+    case 'collect_messages':
+    case 'collect_file':
     case 'collect_input': {
       const prompt = typeof cfg.prompt_text === 'string' ? cfg.prompt_text : '';
       const varKey = typeof cfg.var_key === 'string' ? cfg.var_key : '';
@@ -381,17 +429,25 @@ export function summarizeNode(
             : 'var';
       const subjectStr =
         subject === 'tag'
-          ? t ? t('hasTag', { tag: truncate(subjectKey, 24) }) : `has tag ${truncate(subjectKey, 24)}`
+          ? t
+            ? t('hasTag', { tag: truncate(subjectKey, 24) })
+            : `has tag ${truncate(subjectKey, 24)}`
           : `${subject}.${subjectKey}`;
       const op =
         cfg.operator === 'equals'
           ? '=='
           : cfg.operator === 'contains'
-            ? t ? t('opContains') : 'contains'
+            ? t
+              ? t('opContains')
+              : 'contains'
             : cfg.operator === 'present'
-              ? t ? t('opExists') : 'exists'
+              ? t
+                ? t('opExists')
+                : 'exists'
               : cfg.operator === 'absent'
-                ? t ? t('opMissing') : 'missing'
+                ? t
+                  ? t('opMissing')
+                  : 'missing'
                 : '';
       const value = typeof cfg.value === 'string' ? cfg.value : '';
       const valStr =
@@ -401,15 +457,30 @@ export function summarizeNode(
       return subject === 'tag' ? subjectStr : `${subjectStr} ${op}${valStr}`;
     }
     case 'set_tag': {
-      const mode = cfg.mode === 'remove' ? (t ? t('modeRemove') : 'Remove') : (t ? t('modeAdd') : 'Add');
+      const mode =
+        cfg.mode === 'remove'
+          ? t
+            ? t('modeRemove')
+            : 'Remove'
+          : t
+            ? t('modeAdd')
+            : 'Add';
       const tagId = typeof cfg.tag_id === 'string' ? cfg.tag_id : '';
       // No tag name available without an async lookup here; show a
       // short prefix of the UUID so users can disambiguate between
       // multiple set_tag nodes at a glance.
       return tagId
-        ? t ? t('tagPicked', { mode, tag: tagId.slice(0, 8) }) : `${mode} tag ${tagId.slice(0, 8)}…`
-        : t ? t('tagNone', { mode }) : `${mode} tag (none picked)`;
+        ? t
+          ? t('tagPicked', { mode, tag: tagId.slice(0, 8) })
+          : `${mode} tag ${tagId.slice(0, 8)}…`
+        : t
+          ? t('tagNone', { mode })
+          : `${mode} tag (none picked)`;
     }
+    case 'ai_assistant':
+      return typeof cfg.welcome_message === 'string'
+        ? truncate(cfg.welcome_message)
+        : null;
     case 'handoff': {
       const note = typeof cfg.note === 'string' ? cfg.note : '';
       return note.length > 0 ? truncate(note) : null;

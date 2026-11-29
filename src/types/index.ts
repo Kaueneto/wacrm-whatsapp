@@ -175,6 +175,8 @@ export interface Conversation {
   status: ConversationStatus;
   assigned_agent_id?: string;
   team_id?: string | null;
+  /** Unassigned conversations in this queue can be claimed by destination team members. */
+  team_queue_enabled?: boolean;
   last_message_text?: string;
   last_message_at?: string;
   unread_count: number;
@@ -196,6 +198,7 @@ export interface Conversation {
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  ai_flow_context?: import('@/lib/ai/flow-session').FlowAiContext | null;
 }
 
 // ============================================================
@@ -214,6 +217,9 @@ export interface Notification {
   contact_id?: string;
   /** Who triggered it. Null when an automation/system assigned it. */
   actor_user_id?: string;
+  assignment_origin?: 'ai' | 'manual' | null;
+  contact_name?: string | null;
+  actor_name?: string | null;
   title: string;
   body?: string;
   read_at?: string;
@@ -352,6 +358,8 @@ export interface MessageTemplate {
   id: string;
   user_id: string;
   name: string;
+  display_name?: string | null;
+  description?: string | null;
   category: 'Marketing' | 'Utility' | 'Authentication';
   language?: string;
   header_type?: 'text' | 'image' | 'video' | 'document';
@@ -418,6 +426,7 @@ export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent' | 'fail
 export type RecipientStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'replied' | 'failed';
 
 export interface Broadcast {
+  started_at?: string | null;
   processed_count?: number | null;
   campaign_id?: string | null;
   parent_broadcast_id?: string | null;

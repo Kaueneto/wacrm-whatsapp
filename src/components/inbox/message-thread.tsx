@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { canSupervise } from "@/lib/auth/roles";
 import { TeamRoutingDialog } from './team-routing-dialog';
+import { withAgentSignature } from '@/lib/whatsapp/agent-signature';
 import { usePresence } from "@/hooks/use-presence";
 import { PresenceDot } from "@/components/presence/presence-dot";
 import { presenceLabel } from "@/lib/presence";
@@ -27,10 +28,9 @@ import {
   Clock,
   ArrowLeft,
   RefreshCw,
-  PanelRightOpen,
-  PanelRightClose,
 } from "lucide-react";
-import { format, isToday, isYesterday, differenceInHours } from "date-fns";
+import { format, isToday, isYesterday } from "date-fns";
+import { customerServiceWindow } from '@/lib/whatsapp/customer-service-window';
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -162,16 +162,12 @@ const STATUS_OPTIONS: { label: string; value: ConversationStatus; color: string 
 ];
 
 /**
- * WhatsApp-style doodle background applied to the chat area (both the
- * active thread and the empty state). The SVG tile lives at
- * `/public/inbox-doodle.svg`; the slate-950 colour sits underneath so
- * the doodles read as a subtle pattern rather than a stark grid.
+ * Shared subtle dotted wallpaper for the active thread and empty state.
  *
  * Defined once at module scope so the two render paths can't drift —
  * if we ever switch the asset, both spots update together.
  */
-const DOODLE_BG_CLASSES =
-  "bg-background bg-[url('/inbox-doodle.svg')] bg-repeat";
+const CHAT_BG_CLASSES = "chat-wallpaper";
 
 export function MessageThread({
   conversation,
@@ -194,14 +190,19 @@ export function MessageThread({
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
 
-  const { user, accountRole } = useAuth();
+  const { user, accountRole, profile } = useAuth();
+  const signOutgoingText = useCallback((text: string) =>
+    profile?.message_signature_enabled && profile.full_name
+      ? withAgentSignature(text, profile.message_signature_name?.trim() || profile.full_name) : text,
+  [profile?.message_signature_enabled, profile?.message_signature_name, profile?.full_name]);
   const { getPresence, getRow, now } = usePresence();
-  const [loading, setLoading] = useState(false);
+  const [loadedConversationId, setLoadedConversationId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const [olderPages, setOlderPages] = useState<{
     conversationId: string;
     hasOlder: boolean;
+    paginated?: true;
   } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
@@ -242,6 +243,7 @@ export function MessageThread({
   // parent's resyncToken); the 700ms spin is just feedback so the click
   // doesn't feel like a no-op. Cleared via the timer ref on unmount.
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [claiming, setClaiming] = useState(false);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     return () => {
@@ -295,30 +297,30 @@ export function MessageThread({
 
   // 24-hour session timer
   const sessionInfo = useMemo(() => {
-    if (!messages.length) return { expired: false, remaining: "" };
+    // The conversation timestamp also covers inbound messages outside the
+    // loaded page. Ignore messages from the previous thread while switching.
+    const lastInboundAt = messages.reduce<string | null>((latest, message) => {
+      if (message.conversation_id !== conversation?.id || message.sender_type !== 'customer') return latest;
+      return !latest || Date.parse(message.created_at) > Date.parse(latest)
+        ? message.created_at : latest;
+    }, conversation?.last_inbound_at ?? null);
 
-    // Find last customer message
-    const lastCustomerMsg = [...messages]
-      .reverse()
-      .find((m) => m.sender_type === "customer");
+    if (!lastInboundAt) return { expired: true, remaining: tTimer("noCustomerMessages") };
 
-    if (!lastCustomerMsg) return { expired: true, remaining: tTimer("noCustomerMessages") };
-
-    const hoursSince = differenceInHours(new Date(), new Date(lastCustomerMsg.created_at));
-    const expired = hoursSince >= 24;
+    const { expired, remainingMs } = customerServiceWindow(lastInboundAt, now);
 
     if (expired) {
       return { expired: true, remaining: tTimer("expired") };
     }
 
-    const hoursLeft = 24 - hoursSince;
+    const hoursLeft = remainingMs / 3_600_000;
     const remaining =
       hoursLeft >= 1
         ? tTimer("xhRemaining", { hours: Math.floor(hoursLeft) })
-        : tTimer("xmRemaining", { minutes: Math.floor(hoursLeft * 60) });
+        : tTimer("xmRemaining", { minutes: Math.ceil(hoursLeft * 60) });
 
     return { expired, remaining };
-  }, [messages, tTimer]);
+  }, [messages, conversation?.id, conversation?.last_inbound_at, now, tTimer]);
 
   // Store latest callback in a ref so fetchMessages doesn't need to
   // depend on `onMessagesLoaded` — otherwise parent re-renders cause
@@ -333,6 +335,15 @@ export function MessageThread({
   });
 
   const conversationId = conversation?.id;
+  if (loadedConversationId !== null && loadedConversationId !== conversationId) {
+    setLoadedConversationId(null);
+  }
+  if (olderPages && olderPages.conversationId !== conversationId) {
+    setOlderPages(null);
+  }
+  const initialLoading = loadedConversationId !== conversationId && messages.length === 0;
+  const firstMessageId = messages[0]?.id;
+  const lastMessageId = messages.at(-1)?.id;
   const hasUnread = (conversation?.unread_count ?? 0) > 0;
   const hasOlderMessages =
     !!olderPages && olderPages.conversationId === conversationId && olderPages.hasOlder;
@@ -350,50 +361,43 @@ export function MessageThread({
     [conversationId],
   );
 
-  // Fetch messages whenever the selected conversation changes. Kept
-  // separate from the unread-reset effect so that incoming messages
-  // arriving while the thread is open don't trigger a full refetch —
-  // they only flip hasUnread, which only the reset effect listens to.
+  // The first fetch settles the loading state for this conversation.
+  // Reconnects, periodic checks and manual refreshes merge in the background.
   useEffect(() => {
     if (!conversationId) return;
 
     const supabase = createClient();
-    let cancelled = false;
+    const request = new AbortController();
 
     (async () => {
-      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("messages")
+          .select("*")
+          .eq("conversation_id", conversationId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(MESSAGE_PAGE_SIZE)
+          .abortSignal(request.signal);
 
-      const { data, error } = await supabase
-        .from("messages")
-        .select("*")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(MESSAGE_PAGE_SIZE);
+        if (request.signal.aborted) return;
+        if (error) throw error;
 
-      if (cancelled) return;
-
-      if (error) {
-        console.error("Failed to fetch messages:", error);
-      } else {
         const newestPage = ((data ?? []) as Message[]).slice().reverse();
-        setOlderPages({
-          conversationId,
-          hasOlder: newestPage.length === MESSAGE_PAGE_SIZE,
-        });
+        setOlderPages((previous) =>
+          previous?.conversationId === conversationId && previous.paginated
+            ? previous
+            : { conversationId, hasOlder: newestPage.length === MESSAGE_PAGE_SIZE },
+        );
         onMessagesLoadedRef.current(newestPage, conversationId);
+      } catch (error) {
+        if (!request.signal.aborted) console.error("Failed to fetch messages:", error);
+      } finally {
+        if (!request.signal.aborted) setLoadedConversationId(conversationId);
       }
-
-      if (!cancelled) setLoading(false);
     })();
 
-    return () => {
-      cancelled = true;
-    };
-    // `resyncToken` is included so the parent can force a refetch when
-    // the realtime channel reconnects or the tab regains focus —
-    // realtime is best-effort and any message events sent while the WS
-    // was disconnected or throttled are otherwise lost.
+    return () => request.abort();
   }, [conversationId, resyncToken]);
 
   const loadOlderMessages = useCallback(async () => {
@@ -418,6 +422,7 @@ export function MessageThread({
       setOlderPages({
         conversationId,
         hasOlder: olderPage.length === MESSAGE_PAGE_SIZE,
+        paginated: true,
       });
       const knownIds = new Set(messages.map((m) => m.id));
       const el = scrollRef.current;
@@ -563,7 +568,8 @@ export function MessageThread({
       });
   }, [conversationId, hasUnread]);
 
-  // Auto-scroll to bottom on new messages
+  // Refreshing the same messages or updating delivery status must leave the
+  // scroll position alone. Prepending history still uses the scroll anchor.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -574,7 +580,7 @@ export function MessageThread({
       return;
     }
     el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [conversationId, firstMessageId, lastMessageId, initialLoading]);
 
   const handleSend = useCallback(
     async (text: string, replyToId?: string) => {
@@ -588,7 +594,7 @@ export function MessageThread({
         conversation_id: conversation.id,
         sender_type: "agent",
         content_type: "text",
-        content_text: text,
+        content_text: signOutgoingText(text),
         status: "sending",
         created_at: new Date().toISOString(),
         reply_to_message_id: replyToId,
@@ -630,12 +636,12 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t]
+    [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText]
   );
 
   const handleSendMedia = useCallback(
     async (payload: SendMediaPayload) => {
-      if (!conversation) return;
+      if (!conversation) return false;
 
       // Documents show their filename in our own bubble (and to the
       // recipient as the Meta caption when no caption was typed); other
@@ -651,7 +657,7 @@ export function MessageThread({
         conversation_id: conversation.id,
         sender_type: "agent",
         content_type: payload.kind,
-        content_text: contentText,
+        content_text: payload.kind !== 'audio' && contentText ? signOutgoingText(contentText) : contentText,
         media_url: payload.mediaUrl,
         status: "sending",
         created_at: new Date().toISOString(),
@@ -684,19 +690,21 @@ export function MessageThread({
           // The upload never reached the recipient — GC the orphaned
           // object rather than leaving it in the public bucket forever.
           void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
-          return;
+          return false;
         }
 
         onUpdateMessage(tempId, confirmedSendUpdate(data));
+        return true;
       } catch (err) {
         console.error("Failed to send media:", err);
         const reason = err instanceof Error ? err.message : t("networkError");
         toast.error(t("sendFailed", { reason }));
         onUpdateMessage(tempId, { status: "failed" });
         void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
+        return false;
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t],
+    [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText],
   );
 
   const handleSendInteractive = useCallback(
@@ -711,8 +719,8 @@ export function MessageThread({
         conversation_id: conversation.id,
         sender_type: "agent",
         content_type: "interactive",
-        content_text: payload.body,
-        interactive_payload: payload,
+        content_text: signOutgoingText(payload.body),
+        interactive_payload: { ...payload, body: signOutgoingText(payload.body) },
         status: "sending",
         created_at: new Date().toISOString(),
         reply_to_message_id: replyToId,
@@ -749,22 +757,34 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t],
+    [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText],
   );
 
   const handleStatusChange = useCallback(
     async (status: ConversationStatus) => {
-      if (!conversation) return;
+      if (!conversation || conversation.status === status) return;
 
-      const supabase = createClient();
-      await supabase
-        .from("conversations")
-        .update({ status })
-        .eq("id", conversation.id);
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("conversations")
+          .update({ status })
+          .eq("id", conversation.id)
+          .select("id")
+          .maybeSingle();
 
-      onStatusChange(conversation.id, status);
+        if (error || !data) {
+          toast.error(t("statusChangeFailed"));
+          return;
+        }
+
+        onStatusChange(conversation.id, status);
+        toast.success(t(status === "closed" ? "attendanceClosed" : "statusChanged"));
+      } catch {
+        toast.error(t("statusChangeFailed"));
+      }
     },
-    [conversation, onStatusChange]
+    [conversation, onStatusChange, t]
   );
 
   const handleOpenTemplates = useCallback(() => {
@@ -955,7 +975,7 @@ export function MessageThread({
 
       if (error) {
         console.error("Failed to update assignment:", error);
-        toast.error(t("assignmentUpdateFailed"));
+        toast.error(error.code === "23514" ? error.message : t("assignmentUpdateFailed"));
         return;
       }
 
@@ -973,12 +993,12 @@ export function MessageThread({
     [conversation, onAssignChange, t],
   );
 
-  // Empty state — same WhatsApp-style doodle background as the active
+  // Empty state — same subtle wallpaper as the active
   // thread below, so swapping between empty/selected doesn't change the
   // pattern under the user's eye.
   if (!conversation || !contact) {
     return (
-      <div className={cn("flex flex-1 flex-col items-center justify-center", DOODLE_BG_CLASSES)}>
+      <div className={cn("flex flex-1 flex-col items-center justify-center", CHAT_BG_CLASSES)}>
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
           <MessageSquare className="h-8 w-8 text-muted-foreground" />
         </div>
@@ -998,6 +1018,7 @@ export function MessageThread({
     (s) => s.value === conversation.status
   );
   const assignedAgentId = conversation.assigned_agent_id ?? null;
+  const canClaim = accountRole === "agent" && conversation.team_queue_enabled && !assignedAgentId && conversation.status !== "closed";
   const currentAssignee = profiles.find((p) => p.user_id === assignedAgentId);
   const assignLabel = assignedAgentId
     ? (currentAssignee?.full_name ?? t("assigned"))
@@ -1012,8 +1033,8 @@ export function MessageThread({
     // clipped and the hover toolbar overlaps the Tags panel. Letting the
     // root shrink lets the bubbles' break-words / max-w caps apply.
     // Issue #257.
-    <div className={cn("flex min-w-0 flex-1 flex-col", DOODLE_BG_CLASSES)}>
-      {/* Header — solid card surface sits on top of the doodle so the
+    <div className={cn("relative isolate flex min-h-0 min-w-0 flex-1 flex-col", CHAT_BG_CLASSES)}>
+      {/* Header — solid card surface sits on top of the wallpaper so the
           name/avatar/dropdowns stay legible. */}
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -1029,15 +1050,24 @@ export function MessageThread({
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
-            {displayName.charAt(0).toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {contactHandle(contact)}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={onToggleContactPanel}
+            aria-expanded={contactPanelOpen}
+            title={t("contactDetails")}
+            className="-m-1 flex min-w-0 items-center gap-2 rounded-lg p-1 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:gap-3"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-medium text-foreground">
+              {contact.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={contact.avatar_url} alt="" className="size-full object-cover" />
+              ) : displayName.charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-foreground">{displayName}</span>
+              <span className="block truncate text-xs text-muted-foreground">{contactHandle(contact)}</span>
+            </span>
+          </button>
           {/* Session timer badge — hidden on the narrowest phones so
               the name + back arrow keep their room. */}
           <Badge
@@ -1053,33 +1083,6 @@ export function MessageThread({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Contact-panel toggle — desktop only. The contact sidebar
-              eats a chunk of horizontal width that crowds the thread on
-              smaller laptops; this lets agents reclaim it when they just
-              want to read and reply. Hidden on mobile, where the sidebar
-              never renders as a permanent panel anyway. Issue #258. */}
-          {onToggleContactPanel && (
-            <button
-              type="button"
-              onClick={onToggleContactPanel}
-              aria-label={
-                contactPanelOpen ? t("hideContactPanel") : t("showContactPanel")
-              }
-              title={contactPanelOpen ? t("hideContact") : t("showContact")}
-              aria-pressed={contactPanelOpen}
-              className={cn(
-                "hidden h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground lg:inline-flex",
-                contactPanelOpen ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              {contactPanelOpen ? (
-                <PanelRightClose className="h-4 w-4" />
-              ) : (
-                <PanelRightOpen className="h-4 w-4" />
-              )}
-            </button>
-          )}
-
           {/* Manual refresh — forces a refetch of the messages + the
               conversation list (the parent bumps its resyncToken). Useful
               when realtime missed an event or the agent just wants to be
@@ -1137,76 +1140,87 @@ export function MessageThread({
               onChanged={(agentId) => { onAssignChange(conversation.id, agentId); onRefresh?.(); }}
             />
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={!accountRole || !canSupervise(accountRole) || !!conversation.team_id}
-              className={cn(
-                "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                assignedAgentId ? "text-primary" : "text-muted-foreground"
-              )}
-            >
-              <UserPlus className="h-3 w-3" />
-              <span className="hidden sm:inline">{assignLabel}</span>
-              <ChevronDown className="h-3 w-3" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="border-border bg-popover"
-            >
-              {profiles.length === 0 ? (
-                <DropdownMenuItem disabled className="text-sm text-muted-foreground">
-                  {t("noTeammates")}
-                </DropdownMenuItem>
-              ) : (
-                profiles.map((p) => {
-                  const isSelected = p.user_id === assignedAgentId;
-                  const presence = getPresence(p.user_id);
-                  return (
-                    <DropdownMenuItem
-                      key={p.id}
-                      onClick={() => handleAssignChange(p.user_id)}
-                      className={cn(
-                        "text-sm",
-                        isSelected ? "text-primary" : "text-popover-foreground"
-                      )}
-                    >
-                      <PresenceDot
-                        status={presence}
-                        label={presenceLabel(
-                          presence,
-                          getRow(p.user_id)?.last_seen_at ?? null,
-                          now
-                        )}
-                        className="mr-2"
-                      />
-                      <span className="flex-1">
-                        {p.full_name}
-                        {p.user_id === user?.id ? t("me") : ""}
-                      </span>
-                      {isSelected && <Check className="ml-2 h-3 w-3" />}
-                    </DropdownMenuItem>
-                  );
-                })
-              )}
-              {assignedAgentId && (
-                <>
-                  <DropdownMenuSeparator className="bg-border" />
-                  <DropdownMenuItem
-                    onClick={() => handleAssignChange(null)}
-                    className="text-sm text-muted-foreground"
-                  >
-                    {t("unassign")}
+          {conversation.team_id && accountRole && canSupervise(accountRole) ? (
+            <TeamRoutingDialog
+              key={`${conversation.id}-assignee`}
+              conversationId={conversation.id}
+              currentTeamId={conversation.team_id}
+              currentAgentId={conversation.assigned_agent_id}
+              assigneeLabel={assignLabel}
+              onChanged={(agentId) => { onAssignChange(conversation.id, agentId); onRefresh?.(); }}
+            />
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={!accountRole || !canSupervise(accountRole)}
+                className={cn(
+                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                  assignedAgentId ? "text-primary" : "text-muted-foreground"
+                )}
+              >
+                <UserPlus className="h-3 w-3" />
+                <span className="hidden sm:inline">{assignLabel}</span>
+                <ChevronDown className="h-3 w-3" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="border-border bg-popover"
+              >
+                {profiles.length === 0 ? (
+                  <DropdownMenuItem disabled className="text-sm text-muted-foreground">
+                    {t("noTeammates")}
                   </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                ) : (
+                  profiles.map((p) => {
+                    const isSelected = p.user_id === assignedAgentId;
+                    const presence = getPresence(p.user_id);
+                    return (
+                      <DropdownMenuItem
+                        key={p.id}
+                        onClick={() => handleAssignChange(p.user_id)}
+                        className={cn(
+                          "text-sm",
+                          isSelected ? "text-primary" : "text-popover-foreground"
+                        )}
+                      >
+                        <PresenceDot
+                          status={presence}
+                          label={presenceLabel(
+                            presence,
+                            getRow(p.user_id)?.last_seen_at ?? null,
+                            now
+                          )}
+                          className="mr-2"
+                        />
+                        <span className="flex-1">
+                          {p.full_name}
+                          {p.user_id === user?.id ? t("me") : ""}
+                        </span>
+                        {isSelected && <Check className="ml-2 h-3 w-3" />}
+                      </DropdownMenuItem>
+                    );
+                  })
+                )}
+                {assignedAgentId && (
+                  <>
+                    <DropdownMenuSeparator className="bg-border" />
+                    <DropdownMenuItem
+                      onClick={() => handleAssignChange(null)}
+                      className="text-sm text-muted-foreground"
+                    >
+                      {t("unassign")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
       {/* Messages Area */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
-        {loading ? (
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4">
+        {initialLoading ? (
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
@@ -1218,7 +1232,7 @@ export function MessageThread({
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="w-full space-y-4">
             {hasOlderMessages && onOlderMessagesLoaded && (
               <div className="flex justify-center">
                 <Button
@@ -1235,13 +1249,13 @@ export function MessageThread({
               <div key={group.date}>
                 {/* Date separator */}
                 <div className="mb-4 flex items-center justify-center">
-                  <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-medium text-muted-foreground">
+                  <span className="rounded-md bg-muted px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm">
                     {formatDateSeparator(group.date, t, locale)}
                   </span>
                 </div>
                 {/* Messages */}
-                <div className="space-y-2">
-                  {group.messages.map((msg) => {
+                <div className="space-y-1">
+                  {group.messages.map((msg, index) => {
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
                       : null;
@@ -1265,6 +1279,10 @@ export function MessageThread({
                       <MessageActions
                         key={msg.id}
                         message={msg}
+                        startsGroup={index > 0 && (
+                          group.messages[index - 1].sender_type !== msg.sender_type ||
+                          new Date(msg.created_at).getTime() - new Date(group.messages[index - 1].created_at).getTime() > 5 * 60 * 1000
+                        )}
                         onReply={() => handleStartReply(msg)}
                         onReact={(emoji) => {
                           if (emoji) void postReaction(msg.id, emoji);
@@ -1297,7 +1315,10 @@ export function MessageThread({
           auto-reply configured. */}
       <AiThreadBanner
         conversationId={conversation.id}
+        conversationStatus={conversation.status}
+        activityAt={conversation.last_message_at}
         disabled={conversation.ai_autoreply_disabled ?? false}
+        flowAiActive={!!conversation.ai_flow_context}
         handoffSummary={conversation.ai_handoff_summary}
         assignedAgentId={assignedAgentId}
         currentUserId={user?.id}
@@ -1309,7 +1330,36 @@ export function MessageThread({
       />
 
       {/* Composer */}
-      <MessageComposer
+      {canClaim ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card p-4">
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t("teamQueueHint")}</p>
+          <Button
+            disabled={claiming}
+            onClick={async () => {
+              setClaiming(true);
+              try {
+                const response = await fetch("/api/support/claim", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ conversationId: conversation.id }),
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || t("claimFailed"));
+                onAssignChange(conversation.id, result.assignedAgentId);
+                toast.success(t("claimSuccess"));
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : t("claimFailed"));
+              } finally {
+                setClaiming(false);
+                onRefresh?.();
+              }
+            }}
+          >
+            {t(claiming ? "claiming" : "claimConversation")}
+          </Button>
+        </div>
+      ) : <MessageComposer
+        key={conversation.id}
         conversationId={conversation.id}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}
@@ -1318,7 +1368,7 @@ export function MessageThread({
         onOpenTemplates={handleOpenTemplates}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
-      />
+      />}
 
       <TemplatePicker
         open={templateModalOpen}

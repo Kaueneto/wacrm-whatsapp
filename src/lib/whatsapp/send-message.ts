@@ -42,6 +42,8 @@ import {
 } from '@/lib/whatsapp/phone-utils';
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity';
 import { applyPendingMessageStatuses } from '@/lib/whatsapp/message-status-sync';
+import { customerServiceWindow } from '@/lib/whatsapp/customer-service-window';
+import { getT } from '@/lib/i18n/translate';
 import type { MessageTemplate } from '@/types';
 import {
   resolveTemplateRow,
@@ -90,6 +92,8 @@ export interface SendMessageParams {
   interactivePayload?: InteractiveMessagePayload | null;
   replyToMessageId?: string | null;
   senderId?: string | null;
+  /** Dashboard attendants must claim shared queue conversations before sending. */
+  requireAssignedAgent?: boolean;
 }
 
 export interface SendMessageResult {
@@ -236,6 +240,10 @@ export async function sendMessageToConversation(
     throw new SendMessageError('not_found', 'Conversation not found', 404);
   }
 
+  if (params.requireAssignedAgent && conversation.team_queue_enabled && conversation.assigned_agent_id !== senderId) {
+    throw new SendMessageError('claim_required', 'Assuma este atendimento antes de enviar mensagens.', 409);
+  }
+
   const contact = conversation.contact;
 
   // A contact is addressable by phone number OR by business-scoped user
@@ -257,6 +265,14 @@ export async function sendMessageToConversation(
   const sendTarget = resolvedTarget.target;
   const hasValidPhone = resolvedTarget.isPhone;
   const sanitizedPhone = hasValidPhone ? sendTarget : '';
+
+  if (messageType !== 'template' && customerServiceWindow(conversation.last_inbound_at).expired) {
+    throw new SendMessageError(
+      'session_expired',
+      getT('Inbox.composer')('sessionExpiredHint'),
+      409,
+    );
+  }
 
   // WhatsApp config, account-scoped.
   const { data: config, error: configError } = await db
@@ -477,7 +493,10 @@ export async function sendMessageToConversation(
           )
         : (contentText ?? null);
 
-  const { data: messageRecord, error: msgError } = await db
+  // The supplied client checked access to the conversation before contacting
+  // Meta. Persist template billing metadata through the server-only client.
+  const messageWriter = messageType === 'template' ? supabaseAdmin() : db;
+  const { data: messageRecord, error: msgError } = await messageWriter
     .from('messages')
     .insert({
       conversation_id: conversationId,
@@ -490,6 +509,13 @@ export async function sendMessageToConversation(
           ? templateHeaderMediaUrl(templateRow, templateMessageParams)
           : mediaUrl || null,
       template_name: templateName || null,
+      ...(messageType === 'template' && {
+        template_cost_context: {
+          phone_number_id: config.phone_number_id,
+          category: templateRow?.category ?? null,
+          language: sendLanguage,
+        },
+      }),
       interactive_payload:
         messageType === 'interactive' ? interactivePayload : null,
       message_id: waMessageId,

@@ -2,6 +2,8 @@
 
 ## BL-001 — Avaliar notificações a clientes por email
 
+- **Evolução em 28/11/2026:** envio individual pelo Brevo e recebimento de PDF nos fluxos implementados no código; configuração, limites e ativação em [e-mail nos fluxos](architecture/flow-email-brevo.md). Campanhas em massa e comprovação de notificações continuam fora desta entrega. Os itens históricos abaixo descrevem a proposta original.
+
 - **Registrado em:** 18/11/2026.
 - **Status:** ideia registrada; sem implementação autorizada.
 - **Prioridade:** futura, após estabilização dos fluxos principais de WhatsApp, atendimento e campanhas.
@@ -19,3 +21,89 @@
 ### Resultado esperado da avaliação
 
 Proposta técnica e jurídica revisável com escopo inicial, limitações das evidências, custos e critérios de aceite antes de decidir pela implementação.
+
+## BL-002 — Ocorrências e pendências no atendimento
+
+- **Registrado em 22/11/2026.**
+- Evoluir a linha do tempo de notas do contato para registrar ocorrências que precisam de acompanhamento.
+- Exibir um ícone de cadeado na Caixa de Entrada de WhatsApp da plataforma quando o contato tiver uma pendência aberta. Remover o indicador assim que todas as pendências forem resolvidas.
+- Definir antes da implementação quem pode abrir e resolver ocorrências, quais dados entram no histórico e em quais pontos da conversa o indicador deve aparecer.
+
+## BL-003 — Carteira centralizada e régua de cobrança integrada ao UAU
+
+- **Registrado em:** 23/11/2026.
+- **Status:** planejamento retomado após a reunião com Laércio relatada em 25/11/2026; sincronização coletiva e automações ainda não implementadas.
+- **Detalhamento:** [carteira, régua, trilha e Kanban](architecture/carteira-regua-cobranca.md), com os pontos recuperados da reunião, limites da integração atual e sequência proposta de entregas.
+- **Configuração e proteção:** parâmetros de implantação por organização, sem filtros fixos da Castel; vendas distratadas não podem receber cobrança automática, independentemente de serem importadas para histórico. Revalidar contrato/saldo antes do envio e cancelar ações pendentes quando houver distrato confirmado.
+- **Objetivo:** apresentar contratos por cliente, empresa, empreendimento/obra e venda, com situação financeira, dias em atraso e histórico das etapas de cobrança.
+- **Origem dos dados:** avaliar consulta geral cadastrada no UAU e executada pela API já integrada, ou endpoints nativos que atendam à descoberta e atualização da carteira. Validar parâmetros, retornos, paginação e permissões na versão instalada.
+- **Sincronização:** carga inicial e atualização diária em lotes, identificando contratos pela conexão UAU + empresa + obra + venda. Preservar histórico local e indicar a última atualização. A ausência em uma consulta de inadimplentes não comprova pagamento; reconciliar pagamentos, cancelamentos e consultas incompletas antes de alterar a situação.
+- **Régua:** etapas configuráveis de mensagens e tarefas de ligação, com deduplicação por contrato e ciclo de cobrança, pausa por acordo e encaminhamento jurídico conforme regras explícitas da empresa. Conferir a situação financeira antes de executar cada cobrança e definir como tratar contratos já atrasados na carga inicial, sem disparar todas as etapas passadas.
+- **Detalhes e linha do tempo:** contatos, contratos/unidades, parcelas a receber, vencidas e recebidas; mensagens de cobrança, documentos, ligações registradas e eventual integração de atendimentos do UAU, distinguindo notas internas de lançamentos no ERP.
+- **Identificação:** aproveitar o código da pessoa e CPF/CNPJ importados para sugerir ou estabelecer vínculos com contatos; exigir conferência em telefones compartilhados ou associações conflitantes.
+- **Separação de escopo:** esta proposta é o painel coletivo de cobrança. A consulta individual na conversa — informar CPF/CNPJ, localizar a pessoa, selecionar uma venda e visualizar parcelas pela API — é uma funcionalidade distinta e pode ser desenvolvida antes deste painel.
+
+## BL-004 — Lançar atendimentos no UAU pela plataforma
+
+- **Registrado em:** 24/11/2026.
+- **Status:** backlog por solicitação do responsável; não implementar nesta etapa.
+- Permitir criar um atendimento no contexto do cliente vinculado e enviá-lo ao UAU.
+- Validar o endpoint de inclusão, campos obrigatórios, categorias, responsável e permissões na versão instalada.
+- Distinguir explicitamente nota interna de atendimento enviado ao UAU, com confirmação de envio, identificador retornado e atualização da linha do tempo.
+- Prever deduplicação, falhas e tentativas para evitar atendimentos duplicados, além de auditoria por usuário/conta e invalidação do cache após sucesso.
+
+## BL-005 — Preparar atendimento UAU completo com IA para revisão
+
+- **Registrado em:** 25/11/2026.
+- **Status:** ideia registrada no backlog; implementação futura.
+- **Objetivo:** evoluir a geração atual de descrição para entregar o formulário de atendimento já preenchido, deixando ao usuário a conferência, eventuais ajustes e a confirmação de envio.
+- **Entrada:** adicionar um botão ao lado das ações atuais de atendimento/IA, com rótulo provisório **Preparar atendimento com IA**.
+- **Contexto:** carregar as mensagens da conversa no período considerado, o cliente vinculado e o contrato selecionado. Informar ao usuário o período e eventuais limitações do contexto; não presumir conteúdo de mídias sem processamento disponível.
+- **Opções do UAU:** consultar as categorias com workflow e os tipos de atendimento disponíveis na conexão da empresa. Validar a compatibilidade entre categoria, tipo e empreendimento conforme as consultas suportadas pela instalação, sem inventar códigos ou presumir que a consulta geral de categorias filtre por tipo.
+- **Preenchimento pela IA:** gerar a descrição factual do que foi conversado e realizado, sugerir a categoria mais adequada e, quando houver compatibilidade confirmada, o tipo de atendimento. Sugerir retorno ao cliente e reincidência apenas quando sustentados pelo contexto. Preservar os dados confirmados do cliente/contrato, o login UAU do usuário e o canal configurado na integração.
+- **Ambiguidade:** se não houver evidência suficiente ou opção compatível confirmada, destacar o campo para escolha do usuário; manter o tipo sem informar quando apropriado. Não apresentar uma escolha incerta como configuração validada.
+- **Revisão e envio:** abrir o formulário editável com as sugestões preenchidas. Gerar/preparar o atendimento não o grava no ERP; o lançamento ocorre somente após o usuário conferir e clicar para enviar, reaproveitando a validação, a proteção contra duplicidade e a confirmação já existentes.
+- **Critério de aceite:** o usuário consegue solicitar a preparação, receber descrição e classificação sugeridas com base no contexto e nas opções reais do UAU, corrigir o necessário e confirmar o lançamento em uma única revisão.
+
+## BL-006 — Produtividade, SLA e avaliação dos atendimentos
+
+- **Registrado em:** 25/11/2026, após relato da reunião com Laércio.
+- **Status:** planejamento; métricas, metas e modalidade de avaliação a confirmar.
+- Relatórios e gráficos por período, empresa/obra, departamento/equipe e responsável, com volume, tarefas, pendências e conclusões.
+- Separar SLA (primeira resposta, retorno, resolução e cumprimento de metas) de avaliação de qualidade/satisfação. Confirmar se a avaliação será dada pelo cliente, pelo supervisor ou por ambos.
+- Definir horário útil, pausas, início/fim dos relógios e tratamento de transferências; preservar autoria e responsabilidade histórica.
+- Relatórios de inadimplência associados à BL-003: saldo vencido, faixas de atraso, evolução, pagamentos confirmados, promessas e casos jurídicos, com cobertura e data de sincronização visíveis.
+- **Detalhamento:** [carteira, régua e indicadores](architecture/carteira-regua-cobranca.md).
+- **Referência visual e métricas:** [painel de cobrança](architecture/painel-cobranca-indicadores.md), a partir das capturas fornecidas, com posição da carteira, recuperação, promessas, fila, produtividade e definições das taxas.
+
+## BL-007 — Consultar e emitir boletos pela plataforma
+
+- **Registrado em:** 25/11/2026.
+- **Status:** documentação conferida; implementação e homologação operacional pendentes.
+- Separar consulta/reimpressão de boleto existente, nova emissão, reaproveitamento e envio ao cliente.
+- Endpoint de venda conferido: `Venda/GerarBoletoBancario`. O pedido e as parcelas não contêm campo de usuário emissor; a operação usa usuário autenticado, com permissão `VEBOLETOAVULSO`.
+- A conexão atual usa sessão técnica compartilhada. Login UAU salvo no perfil não troca essa sessão. Avaliar autenticação nominal e confirmar a auditoria ERP antes de prometer identificação por atendente.
+- Manter autoria local do CRM e identidade técnica separadas, com contrato/parcelas e resultado; prever limites, duplicidade e resultado incerto antes de executar efeitos externos.
+- **Conferência:** [emissão de boletos UAU](architecture/uau-emissao-boletos.md). Nenhum boleto foi emitido nesta análise.
+
+## BL-008 — Resumo da jornada do atendimento no chat
+
+- **Registrado em:** 25/11/2026.
+- **Status:** ideia registrada no backlog; implementação futura.
+- **Objetivo:** permitir que o usuário entenda rapidamente por quais etapas o atendimento passou e quem ficou responsável em cada momento.
+- **Entrada e apresentação:** adicionar uma ação no chat que abra um modal compacto com uma linha do tempo sequencial dos principais eventos do atendimento. Exibir etapas e mudanças de responsabilidade, sem listar mensagem por mensagem.
+- **Eventos:** início do atendimento; entrada e saída do fluxo automático; início e fim do atendimento por IA; encaminhamento e espera na fila humana; início do atendimento humano; retorno do humano para a IA, quando esse recurso estiver disponível; transferências entre atendentes e equipes; encerramento e reabertura em um novo ciclo de atendimento.
+- **Informações por evento:** data e hora, tipo da etapa, fluxo ou assistente envolvido, atendente/equipe de origem e destino quando aplicável e motivo da transferência, se registrado. Indicar a etapa atual e apresentar a duração das etapas quando houver início e fim conhecidos.
+- **Histórico e ciclos:** manter a sequência mesmo quando houver várias transferências ou alternâncias entre automação, IA e humano. Distinguir os ciclos de atendimento dentro da mesma conversa, sem confundir encerramento do atendimento com a janela de mensagens do WhatsApp.
+- **Origem dos dados:** aproveitar os registros existentes de execução de fluxos, sessões de IA e atribuição de responsáveis; avaliar os eventos adicionais necessários para registrar todas as transições de forma persistente. Não deduzir transições apenas pelo texto das mensagens nem inventar etapas em históricos incompletos; indicar quando os dados não estiverem disponíveis.
+- **Critério de aceite:** ao abrir o resumo no chat, o usuário identifica quando o atendimento começou, quais trechos foram automáticos, com IA ou humanos, quando e para quem ocorreram as transferências e se o atendimento está em andamento ou foi encerrado, sem precisar percorrer toda a conversa.
+
+## BL-009 — Exibir a descrição dos telefones cadastrados no UAU
+
+- **Registrado em:** 26/11/2026.
+- **Status:** verificação antecipada em 26/11/2026 por solicitação do responsável. A API retornou `Complemento`; o normalizador foi ajustado para preservá-lo e a tela para exibi-lo junto ao número. No cliente de teste o campo veio vazio; confirmar em um exemplo preenchido se corresponde à descrição operacional desejada.
+- **Contexto:** a equipe cadastra na descrição do telefone nomes ou vínculos como pai, mãe, irmão e fiador, para identificar quem utiliza cada número relacionado ao titular do contrato.
+- **Investigar:** conferir no retorno real de `Pessoas/ConsultarTelefones`, endpoint já usado no financeiro do contato, se há descrição/observação ou nome do contato. Confirmar o campo e sua semântica na instalação; não inferir o vínculo pelo código numérico de tipo de telefone.
+- **Implementação prevista:** preservar o texto no normalizador e no modelo do telefone e exibi-lo junto ao número nas informações do contato. Manter separados descrição, tipo de telefone e indicação de principal. Se a API não fornecer a informação, avaliar uma fonte documentada ou consulta específica antes de ampliar a integração.
+- **Integridade:** não perder descrições distintas ao normalizar números iguais; não assumir que telefone relacionado pertence ao titular nem selecioná-lo automaticamente para cobranças por causa do parentesco/descrição.
+- **Critério de aceite:** o usuário identifica a descrição cadastrada ao lado de cada telefone quando disponível, sem rótulos inventados quando o campo estiver vazio; conferir exemplos com familiar, fiador, titular e múltiplos números.

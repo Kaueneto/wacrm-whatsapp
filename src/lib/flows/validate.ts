@@ -23,6 +23,8 @@
  * `node_key`; trigger-scoped use `scope: 'trigger'`.
  */
 
+import { validInactivity, WAITING_NODE_TYPES } from "./collection";
+import { isEmail } from "@/lib/email/brevo";
 import { INTERACTIVE_LIMITS } from "@/lib/whatsapp/meta-api";
 import { getT } from "@/lib/i18n/translate";
 import { AUTO_ADVANCING_NODE_TYPES, MAX_AUTO_ADVANCING_CHAIN } from "./types";
@@ -50,6 +52,20 @@ interface NodeInput {
   node_key: string;
   node_type: string;
   config: Record<string, unknown>;
+}
+
+/** Meta requires every section title when a list contains multiple sections. */
+export function validateListSectionTitles(node: NodeInput): ValidationIssue[] {
+  if (node.node_type !== 'send_list') return [];
+  const sections = node.config.sections as Array<{ title?: string }> | undefined;
+  if (!Array.isArray(sections)) return [];
+  return sections.flatMap((section, index): ValidationIssue[] => {
+    const title = typeof section.title === 'string' ? section.title.trim() : '';
+    const message = sections.length > 1 && !title
+      ? t('sectionNeedsTitle', { n: index + 1 })
+      : title.length > 24 ? t('sectionTitleTooLong', { n: index + 1, max: 24 }) : null;
+    return message ? [{ severity: 'error', scope: 'node', node_key: node.node_key, field: `sections.${index}.title`, message }] : [];
+  });
 }
 
 export function validateFlowForActivation(
@@ -299,6 +315,11 @@ function validateNode(
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
+  if (WAITING_NODE_TYPES.has(node.node_type) && !validInactivity(node.config.inactivity)) issues.push({ severity: 'error', scope: 'node', node_key: node.node_key, field: 'inactivity', message: t('idleInvalid') });
+  if (node.node_type === 'collect_messages') {
+    const cfg = node.config;
+    if (typeof cfg.done_label !== 'string' || !cfg.done_label.trim() || cfg.done_label.length > 20 || typeof cfg.done_keyword !== 'string' || !cfg.done_keyword.trim() || cfg.done_keyword.length > 30) issues.push({ severity: 'error', scope: 'node', node_key: node.node_key, field: 'done_label', message: t('multiInvalid') });
+  }
   switch (node.node_type) {
     case "start": {
       const cfg = node.config as { next_node_key?: string };
@@ -546,6 +567,7 @@ function validateNode(
         });
       }
       const sections = cfg.sections ?? [];
+      issues.push(...validateListSectionTitles(node));
       const totalRows = sections.reduce(
         (sum, s) => sum + (s.rows?.length ?? 0),
         0,
@@ -652,6 +674,8 @@ function validateNode(
       break;
     }
 
+    case "collect_messages":
+    case "collect_file":
     case "collect_input": {
       const cfg = node.config as {
         prompt_text?: string;
@@ -823,7 +847,75 @@ function validateNode(
       break;
     }
 
-    case "handoff":
+    case "send_email": {
+      const cfg = node.config;
+      const checks: [string, boolean][] = [
+        ['to', isEmail(cfg.to)],
+        ['subject', typeof cfg.subject === 'string' && !!cfg.subject.trim() && cfg.subject.length <= 200 && !/[\r\n]/.test(cfg.subject)],
+        ['text', typeof cfg.text === 'string' && !!cfg.text.trim() && cfg.text.length <= 20000],
+        ['attachment_var', !cfg.attachment_var || (typeof cfg.attachment_var === 'string' && /^[a-zA-Z0-9_]+$/.test(cfg.attachment_var))],
+        ['next_node_key', typeof cfg.next_node_key === 'string' && knownKeys.has(cfg.next_node_key)],
+        ['failure_next', typeof cfg.failure_next === 'string' && knownKeys.has(cfg.failure_next) && cfg.failure_next !== cfg.next_node_key],
+      ];
+      for (const [field, valid] of checks) if (!valid) issues.push({ severity: 'error', scope: 'node', node_key: node.node_key, field, message: t('emailInvalidConfig', { field }) });
+      break;
+    }
+    case "ai_assistant": {
+      const cfg = node.config;
+      const checks: [string, boolean][] = [
+        ['team_id', typeof cfg.team_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cfg.team_id)],
+        ['welcome_message', typeof cfg.welcome_message === 'string' && !!cfg.welcome_message.trim() && cfg.welcome_message.length <= 1024],
+        ['fallback_message', typeof cfg.fallback_message === 'string' && !!cfg.fallback_message.trim() && cfg.fallback_message.length <= 1024],
+        ['handoff_mode', ['queue', 'round_robin'].includes(cfg.handoff_mode as string)],
+        ['instructions', cfg.instructions === undefined || (typeof cfg.instructions === 'string' && cfg.instructions.length <= 4000)],
+        ['note', cfg.note === undefined || (typeof cfg.note === 'string' && cfg.note.length <= 2000)],
+      ];
+      for (const [field, valid] of checks) if (!valid) issues.push({ severity: 'error', scope: 'node', node_key: node.node_key, field, message: t('aiInvalidConfig', { field }) });
+      break;
+    }
+    case "handoff": {
+      const cfg = node.config;
+      if (
+        cfg.mode !== undefined &&
+        !["queue", "team_queue", "round_robin", "specific"].includes(cfg.mode as string)
+      ) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "mode",
+          message: t("handoffInvalidMode"),
+        });
+      }
+      const uuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (
+        ((cfg.mode === "team_queue" || cfg.department_id) && !cfg.team_id) ||
+        (cfg.team_id && (typeof cfg.team_id !== "string" || !uuid.test(cfg.team_id)))
+      ) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "team_id",
+          message: t("handoffInvalidTeam"),
+        });
+      }
+      if (
+        (cfg.mode === "specific" && !cfg.assign_to) ||
+        (cfg.assign_to &&
+          (typeof cfg.assign_to !== "string" || !uuid.test(cfg.assign_to)))
+      ) {
+        issues.push({
+          severity: "error",
+          scope: "node",
+          node_key: node.node_key,
+          field: "assign_to",
+          message: t("handoffInvalidAgent"),
+        });
+      }
+      break;
+    }
     case "end":
       // Terminal nodes have no outgoing edges; nothing to validate
       // beyond their existence.
@@ -872,11 +964,15 @@ function outgoingEdges(node: NodeInput): string[] {
     case "start":
     case "send_message":
     case "send_media":
+    case "collect_messages":
+    case "collect_file":
     case "collect_input":
     case "set_tag": {
       const cfg = node.config as { next_node_key?: string };
       return cfg.next_node_key ? [cfg.next_node_key] : [];
     }
+    case "send_email":
+      return [node.config.next_node_key, node.config.failure_next].filter((key): key is string => typeof key === 'string' && !!key);
     case "condition": {
       const cfg = node.config as {
         true_next?: string;
@@ -908,6 +1004,7 @@ function outgoingEdges(node: NodeInput): string[] {
       return out;
     }
     case "handoff":
+    case "ai_assistant":
     case "end":
     default:
       return [];
