@@ -24,6 +24,13 @@ async function main() {
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
   const id = `worker-${process.pid}`;
+  const history = await db.rpc('sync_broadcast_inbox_message', {
+    p_recipient: null,
+  });
+  if (history.error)
+    throw new Error(
+      'Histórico dos disparos indisponível. Confira a migration 117.'
+    );
   let stopping = false;
   process.on('SIGINT', () => {
     stopping = true;

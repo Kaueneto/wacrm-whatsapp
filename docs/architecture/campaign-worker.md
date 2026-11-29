@@ -14,6 +14,20 @@ Em produção, `docker compose --env-file .env.local up --build -d` também inic
 
 O worker usa somente `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `ENCRYPTION_KEY` já existentes. Nenhuma credencial nova é necessária. Tokens Meta continuam criptografados no banco e são descriptografados apenas no servidor. `tsx` executa o TypeScript no processo independente.
 
+## Histórico na Caixa de entrada
+
+A migration 117 registra o snapshot de cada envio aceito em `messages` e cria
+a conversa quando necessário. A gravação ocorre na mesma transação da
+finalização da fila; atualizações de entrega/leitura são espelhadas sem criar
+mensagens repetidas. O texto usa os parâmetros congelados do disparo, inclusive
+templates com variáveis nomeadas. A janela de 24 horas e a quantidade de não
+lidas não são alteradas, e atendimentos fechados não são reabertos.
+
+Essa cópia não recebe `template_cost_context`, pois os custos já são apurados
+pelos registros de disparo. Recuperações históricas usam a função
+`sync_broadcast_inbox_message` somente para destinatários já aceitos; ela não
+envia mensagens. O worker verifica a presença dessa função antes de iniciar.
+
 ## Semântica e recuperação
 
 - `dispatch_state`: queued, sending, accepted, failed, unknown ou cancelled. `accepted_at` indica aceite HTTP pela Meta; `status` e timestamps de envio/entrega/leitura são atualizados pelos webhooks.
