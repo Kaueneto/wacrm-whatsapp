@@ -1627,6 +1627,11 @@
       "badgeEntry": "Entrada",
       "noNodesYet": "Nenhum nó ainda.",
       "deleteNode": "Excluir nó",
+      "expandEditor": "Ampliar tela",
+      "restoreEditor": "Restaurar tela",
+      "legend": "Legenda",
+      "nodeEditor": "Editar nó",
+      "closeNodeEditor": "Fechar edição do nó",
       "canvasView": "Diagrama",
       "listView": "Lista",
       "noNodeSelected": "Nenhum nó selecionado",
@@ -1640,6 +1645,28 @@
         "varKeyPlaceholder": "ex.: name, email, company",
         "varKeyHelp": "Use a variável nas perguntas seguintes e nas notas de transferência com",
         "advanceAfterCapture": "Após capturar, avançar para",
+        "multiHelp": "Reúne até 30 mensagens e 12 mil caracteres na mesma variável, separadas por quebras de linha. Só avança pelo botão ou pela palavra de conclusão. Não interpreta nem separa os dados automaticamente.",
+        "multiDoneLabel": "Texto do botão de conclusão (até 20 caracteres)",
+        "multiDoneKeyword": "Palavra para concluir por texto",
+        "idleEnable": "Lembrar e encerrar por inatividade",
+        "idleHelp": "Os prazos contam desde a última resposta ou início da etapa. Uma nova mensagem reinicia a contagem. O encerramento fecha o atendimento, preservando o histórico. Requer o processador de fluxos ativo no servidor.",
+        "idleReminderMinutes": "Enviar lembrete após (minutos sem resposta)",
+        "idleCloseMinutes": "Encerrar após (minutos sem resposta, no total)",
+        "idleReminderText": "Mensagem do lembrete",
+        "idleCloseText": "Mensagem de encerramento",
+        "emailHelp": "Configure o Brevo em Configurações → Integrações. Use as variáveis das respostas no assunto e na mensagem. A confirmação indica aceite pelo Brevo, não entrega na caixa de entrada. Configure uma saída diferente para falhas.",
+        "emailTo": "E-mail destinatário",
+        "emailSubject": "Assunto",
+        "emailText": "Mensagem",
+        "emailAttachment": "Variável do PDF (somente o nome; vazio para não anexar)",
+        "emailSuccess": "Aceito pelo servidor de e-mail",
+        "emailFailure": "Se falhar ou não for possível confirmar",
+        "fileStorageHelp": "O PDF fica vinculado à conversa na plataforma. Para encaminhá-lo também ao e-mail da empresa, conecte este nó a Enviar e-mail e informe a mesma variável no anexo. Aceita PDF de até 5 MB.",
+        "routingDepartment": "Departamento de destino",
+        "routingChooseDepartment": "Selecione o departamento",
+        "routingDestinationTeam": "Equipe de destino",
+        "routingNoTeams": "Este departamento ainda não tem equipes. Cadastre uma equipe em Usuários e equipes para usá-lo na transferência.",
+        "routingRefresh": "Atualizar departamentos, equipes e atendentes",
         "routingTeam": "Departamento / Equipe de destino",
         "routingKeepTeam": "Manter equipe atual",
         "routingMode": "Forma de distribuição",
@@ -1666,7 +1693,8 @@
         "addButton": "Adicionar botão",
         "buttonLabel": "Rótulo do botão de expandir (≤20 caracteres)",
         "rowsHelp": "Linhas (1–10 no total em todas as seções)",
-        "sectionTitlePlaceholder": "Título da seção {count} (opcional)",
+        "sectionTitlePlaceholder": "Título da seção {count}",
+        "multipleSectionTitlesHelp": "Com várias seções, o título de cada seção é obrigatório (até 24 caracteres). Preencha os títulos antes de salvar ou ativar o fluxo.",
         "rowTitlePlaceholder": "Título da linha (≤24)",
         "addRow": "Adicionar linha",
         "addSection": "Adicionar seção",
@@ -1753,6 +1781,18 @@
           "label": "Enviar mídia",
           "blurb": "Envia uma imagem, vídeo ou documento"
         },
+        "collect_messages": {
+          "label": "Coletar várias mensagens",
+          "blurb": "Reúne textos até o cliente indicar que terminou"
+        },
+        "collect_file": {
+          "label": "Receber arquivo PDF",
+          "blurb": "Aguarda um PDF de até 5 MB e guarda a referência na conversa"
+        },
+        "send_email": {
+          "label": "Enviar e-mail",
+          "blurb": "Envia uma mensagem e um PDF opcional pelo Brevo"
+        },
         "collect_input": {
           "label": "Coletar resposta",
           "blurb": "Faz uma pergunta e salva a resposta"
@@ -1780,6 +1820,8 @@
       }
     },
     "validation": {
+      "showDetails": "Mostrar detalhes",
+      "hideDetails": "Recolher detalhes",
       "noIssues": "Nenhum problema. Pronto para ativar.",
       "summary": "{errorCount} {errorCount, plural, =1 {erro} other {erros}}, {warningCount} {warningCount, plural, =1 {aviso} other {avisos}}",
       "jumpToNode": "Ir para o nó {key}"
@@ -2990,6 +3032,11 @@
   },
   "Validation": {
     "flows": {
+      "sectionNeedsTitle": "A seção {n} precisa de um título quando a lista tem várias seções.",
+      "sectionTitleTooLong": "O título da seção {n} deve ter no máximo {max} caracteres.",
+      "idleInvalid": "Configure o lembrete a partir de 1 minuto e o encerramento depois dele, até 1.380 minutos. Preencha mensagens de até 1.024 caracteres.",
+      "multiInvalid": "Informe um botão de conclusão de até 20 caracteres e uma palavra de conclusão de até 30 caracteres.",
+      "emailInvalidConfig": "Confira o campo {field} do envio de e-mail. Informe destinatário, assunto, mensagem e saídas distintas para sucesso e falha.",
       "handoffInvalidMode": "Escolha uma forma de distribuição válida.",
       "handoffInvalidTeam": "Escolha uma equipe válida.",
       "handoffInvalidAgent": "Escolha um atendente válido para a transferência.",
@@ -3134,6 +3181,7 @@
       "listRequiresButtonLabel": "A lista interativa exige um buttonLabel.",
       "listButtonLabelTooLong": "O buttonLabel \"{label}\" da lista interativa excede {max} caracteres.",
       "listSectionCount": "A lista interativa exige de 1 a {max} seções (tem {got}).",
+      "listSectionFallback": "Opções {n}",
       "listRowCount": "A lista interativa exige de 1 a {max} linhas no total em todas as seções (tem {got}).",
       "listRowMissingId": "Linha da lista interativa sem id.",
       "duplicateRowId": "A lista interativa tem um id de linha duplicado: \"{id}\".",

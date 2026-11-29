@@ -2,6 +2,8 @@
 
 ## BL-001 — Avaliar notificações a clientes por email
 
+- **Evolução em 28/11/2026:** envio individual pelo Brevo e recebimento de PDF nos fluxos implementados no código; configuração, limites e ativação em [e-mail nos fluxos](architecture/flow-email-brevo.md). Campanhas em massa e comprovação de notificações continuam fora desta entrega. Os itens históricos abaixo descrevem a proposta original.
+
 - **Registrado em:** 18/11/2026.
 - **Status:** ideia registrada; sem implementação autorizada.
 - **Prioridade:** futura, após estabilização dos fluxos principais de WhatsApp, atendimento e campanhas.

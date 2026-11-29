@@ -42,7 +42,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useFlowEditor, type BuilderState } from './flow-editor-state';
 
-export function EditorHeader() {
+export function EditorHeader({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const t = useTranslations('Flows.header');
   const locale = useLocale();
@@ -76,7 +76,7 @@ export function EditorHeader() {
     .join(', ');
 
   return (
-    <div className="flex flex-col gap-1.5 px-6 pt-5">
+    <div className={cn('flex flex-col gap-1.5 px-6', compact ? 'pt-3 pb-2' : 'pt-5')}>
       <div className="flex flex-wrap items-center gap-3">
         {/* ---- left: back · icon · name · status · edited ---- */}
         <button
@@ -108,7 +108,7 @@ export function EditorHeader() {
           />
         </div>
         <StatusChip status={state.status} />
-        <span className="text-muted-foreground text-xs" aria-live="polite">
+        <span className={cn('text-muted-foreground text-xs', compact && 'hidden')} aria-live="polite">
           {lastEditedAt ? (
             <>
               {t('lastEdited')}{' '}
@@ -205,10 +205,10 @@ export function EditorHeader() {
         aria-label={t('descriptionLabel')}
         aria-describedby="flow-inline-save-hint"
         onKeyDown={saveDetailsOnEnter}
-        className="text-muted-foreground placeholder:text-muted-foreground/60 hover:bg-muted/50 focus:border-primary focus:text-foreground w-full max-w-[78ch] rounded-md border border-transparent bg-transparent px-2 py-1 text-[13px] transition-colors outline-none focus:bg-transparent"
+        className={cn("text-muted-foreground placeholder:text-muted-foreground/60 hover:bg-muted/50 focus:border-primary focus:text-foreground w-full max-w-[78ch] rounded-md border border-transparent bg-transparent px-2 py-1 text-[13px] transition-colors outline-none focus:bg-transparent", compact && 'hidden')}
       />
-      <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pb-2 text-xs">
-        <p id="flow-inline-save-hint" className="text-muted-foreground">
+      <div className={cn('flex flex-wrap gap-x-4 gap-y-1 px-2 pb-2 text-xs', compact && !dirty && 'hidden')}>
+        <p id="flow-inline-save-hint" className={cn('text-muted-foreground', compact && 'hidden')}>
           {t('inlineSaveHint')}
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-1" role="status">

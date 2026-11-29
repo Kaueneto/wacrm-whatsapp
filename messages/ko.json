@@ -1627,6 +1627,11 @@
       "badgeEntry": "시작",
       "noNodesYet": "아직 노드가 없습니다.",
       "deleteNode": "노드 삭제",
+      "expandEditor": "Expand editor",
+      "restoreEditor": "Restore editor",
+      "legend": "Legend",
+      "nodeEditor": "Edit node",
+      "closeNodeEditor": "Close node editor",
       "canvasView": "캔버스",
       "listView": "목록",
       "noNodeSelected": "선택된 노드가 없습니다",
@@ -1640,6 +1645,28 @@
         "varKeyPlaceholder": "예: name, email, company",
         "varKeyHelp": "다음과 같이 이후 프롬프트와 인계 메모에서 참조할 수 있습니다",
         "advanceAfterCapture": "수집 후 다음 진행",
+        "multiHelp": "Collects up to 30 messages and 12,000 characters in one variable, separated by newlines. Advances only with the completion button or keyword. Does not automatically extract structured fields.",
+        "multiDoneLabel": "Completion button (up to 20 characters)",
+        "multiDoneKeyword": "Text keyword to finish",
+        "idleEnable": "Remind and close on inactivity",
+        "idleHelp": "Timers start with the last reply or step entry. A new message resets them. Closing preserves the conversation history. Requires the server flow worker.",
+        "idleReminderMinutes": "Remind after (minutes without a reply)",
+        "idleCloseMinutes": "Close after (total minutes without a reply)",
+        "idleReminderText": "Reminder message",
+        "idleCloseText": "Closing message",
+        "emailHelp": "Configure Brevo in Settings → Integrations. Use captured variables in the subject and message. Success means accepted by Brevo, not inbox delivery. Configure a separate failure exit.",
+        "emailTo": "Recipient email",
+        "emailSubject": "Subject",
+        "emailText": "Message",
+        "emailAttachment": "PDF variable (name only; empty for no attachment)",
+        "emailSuccess": "이메일 서버에서 수락됨",
+        "emailFailure": "If sending fails or cannot be confirmed",
+        "fileStorageHelp": "The PDF stays linked to the conversation. To also forward it by email, connect this node to Send email and use the same attachment variable. PDF up to 5 MB.",
+        "routingDepartment": "대상 부서",
+        "routingChooseDepartment": "부서를 선택하세요",
+        "routingDestinationTeam": "대상 팀",
+        "routingNoTeams": "이 부서에는 아직 팀이 없습니다. 사용자 및 팀에서 팀을 만들어 주세요.",
+        "routingRefresh": "부서, 팀 및 상담원 새로고침",
         "routingTeam": "대상 부서 / 팀",
         "routingKeepTeam": "현재 팀 유지",
         "routingMode": "배정 방식",
@@ -1666,7 +1693,8 @@
         "addButton": "버튼 추가",
         "buttonLabel": "탭하여 펼치는 버튼 라벨 (20자 이하)",
         "rowsHelp": "행 (모든 섹션 합쳐 1–10개)",
-        "sectionTitlePlaceholder": "섹션 {count} 제목 (선택)",
+        "sectionTitlePlaceholder": "섹션 {count} 제목",
+        "multipleSectionTitlesHelp": "With multiple sections, each section title is required (up to 24 characters). Fill in the titles before saving or activating the flow.",
         "rowTitlePlaceholder": "행 제목 (24자 이하)",
         "addRow": "행 추가",
         "addSection": "섹션 추가",
@@ -1753,6 +1781,18 @@
           "label": "미디어 보내기",
           "blurb": "이미지, 동영상, 문서를 보냅니다"
         },
+        "collect_messages": {
+          "label": "Collect multiple messages",
+          "blurb": "Collects text until the customer indicates they are done"
+        },
+        "collect_file": {
+          "label": "Receive PDF",
+          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
+        },
+        "send_email": {
+          "label": "Send email",
+          "blurb": "Sends a message and an optional PDF through Brevo"
+        },
         "collect_input": {
           "label": "입력 수집",
           "blurb": "질문을 하고 응답을 저장합니다"
@@ -1780,6 +1820,8 @@
       }
     },
     "validation": {
+      "showDetails": "Show details",
+      "hideDetails": "Hide details",
       "noIssues": "문제가 없습니다. 활성화할 준비가 되었습니다.",
       "summary": "오류 {errorCount}건, 경고 {warningCount}건",
       "jumpToNode": "{key} 노드로 이동"
@@ -2990,6 +3032,11 @@
   },
   "Validation": {
     "flows": {
+      "sectionNeedsTitle": "Section {n} needs a title when the list has multiple sections.",
+      "sectionTitleTooLong": "Section {n} title must contain at most {max} characters.",
+      "idleInvalid": "Set a reminder of at least 1 minute, followed by closure within 1,380 minutes. Messages must be at most 1,024 characters.",
+      "multiInvalid": "Provide a completion button of up to 20 characters and a completion keyword of up to 30 characters.",
+      "emailInvalidConfig": "Check email field {field}. Provide a recipient, subject, message and separate success and failure exits.",
       "handoffInvalidMode": "올바른 배정 방식을 선택하세요.",
       "handoffInvalidTeam": "올바른 팀을 선택하세요.",
       "handoffInvalidAgent": "인계할 올바른 상담원을 선택하세요.",
@@ -3134,6 +3181,7 @@
       "listRequiresButtonLabel": "인터랙티브 목록에는 buttonLabel이 필요합니다.",
       "listButtonLabelTooLong": "인터랙티브 목록 buttonLabel \"{label}\"이(가) {max}자를 초과합니다.",
       "listSectionCount": "인터랙티브 목록에는 섹션이 1-{max}개 필요합니다(현재 {got}개).",
+      "listSectionFallback": "옵션 {n}",
       "listRowCount": "인터랙티브 목록에는 모든 섹션을 합쳐 행이 1-{max}개 필요합니다(현재 {got}개).",
       "listRowMissingId": "인터랙티브 목록 행에 id가 없습니다.",
       "duplicateRowId": "인터랙티브 목록에 중복된 행 id \"{id}\"이(가) 있습니다.",

@@ -682,6 +682,7 @@ describe("handoff routing validation", () => {
     [{ mode: "specific" }, "assign_to"],
     [{ mode: "queue", team_id: "invalid" }, "team_id"],
     [{ mode: "team_queue" }, "team_id"],
+    [{ mode: "queue", department_id: "00000000-0000-0000-0000-000000000001" }, "team_id"],
   ])("rejects incomplete or malformed routing %j", (config, field) => {
     const nodes = validNodes.map((node) =>
       node.node_type === "handoff" ? { ...node, config } : node,

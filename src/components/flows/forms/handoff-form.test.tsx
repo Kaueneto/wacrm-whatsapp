@@ -25,6 +25,29 @@ function render(cfg: HandoffNodeConfig) {
 beforeEach(() => useRoutingCatalog.mockReset());
 
 describe("handoff catalog loading", () => {
+  it("shows a new department even when it has no teams", () => {
+    useRoutingCatalog.mockReturnValue({
+      organization: { data: { ...organization, departments: [...organization.departments, { id: 'empty', name: 'Jurídico' }] }, error: false },
+      roster: { data: { members: [] }, error: false },
+    });
+    const html = render({ mode: 'queue', department_id: 'empty' });
+    expect(html).toContain('Jurídico');
+    expect(html).toContain('Este departamento ainda não tem equipes');
+    expect(html).not.toContain('>Cobrança</option>');
+    expect(html).toContain('Atualizar departamentos, equipes e atendentes');
+  });
+
+  it("limits destination teams to the selected department", () => {
+    useRoutingCatalog.mockReturnValue({
+      organization: { data: { ...organization, departments: [...organization.departments, { id: 'other', name: 'Aluguel' }], teams: [...organization.teams, { id: 'other-team', name: 'Locação', department_id: 'other' }] }, error: false },
+      roster: { data: { members: [] }, error: false },
+    });
+    const html = render({ mode: 'queue', team_id: 'team' });
+    expect(html).toContain('value="department" selected=""');
+    expect(html).toContain('>Cobrança</option>');
+    expect(html).not.toContain('>Locação</option>');
+  });
+
   it("keeps the saved destination while loading without declaring it unavailable", () => {
     useRoutingCatalog.mockReturnValue({
       organization: { data: null, error: false },
@@ -44,9 +67,10 @@ describe("handoff catalog loading", () => {
     });
     const html = render({ mode: "specific", team_id: "team" });
     const selects = html.match(/<select[^>]*>/g) ?? [];
-    expect(selects).toHaveLength(3);
+    expect(selects).toHaveLength(4);
     expect(selects[0]).not.toContain("disabled");
-    expect(selects[2]).toContain("disabled");
+    expect(selects[1]).not.toContain("disabled");
+    expect(selects[3]).toContain("disabled");
     expect(html).toContain("Financeiro");
     expect(html).toContain("Cobrança");
   });

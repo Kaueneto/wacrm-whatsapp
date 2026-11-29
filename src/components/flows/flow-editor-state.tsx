@@ -47,6 +47,7 @@ import { toast } from "sonner";
 
 import {
   validateFlowForActivation,
+  validateListSectionTitles,
   type ValidationIssue,
 } from "@/lib/flows/validate";
 import { useTranslations } from "next-intl";
@@ -197,6 +198,12 @@ export function defaultConfigFor(type: NodeType): Record<string, unknown> {
         filename: "",
         next_node_key: "",
       };
+    case "collect_messages":
+      return { prompt_text: "Envie suas informações por texto, em uma ou mais mensagens. Quando terminar, toque em Concluir ou digite concluir.", var_key: "informacoes", done_label: "Concluir", done_keyword: "concluir", next_node_key: "" };
+    case "collect_file":
+      return { prompt_text: "Envie seu currículo em PDF (até 5 MB).", var_key: "curriculo", next_node_key: "" };
+    case "send_email":
+      return { to: "", subject: "Currículo recebido", text: "Nome: {{vars.nome}}\nÁrea de interesse: {{vars.area}}", attachment_var: "curriculo", next_node_key: "", failure_next: "" };
     case "collect_input":
       return {
         prompt_text: "",
@@ -377,6 +384,8 @@ export function FlowEditorProvider({
     setSaving(true);
     setSaveError(null);
     try {
+      const sectionErrors = graphChanged ? state.nodes.flatMap(validateListSectionTitles) : [];
+      if (sectionErrors.length) throw new Error(sectionErrors[0].message);
       const res = await fetch(`/api/flows/${initialFlow.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

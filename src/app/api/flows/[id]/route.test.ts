@@ -71,6 +71,20 @@ beforeEach(() => {
 })
 
 describe('PUT /api/flows/[id]', () => {
+  it.each(['draft', 'active'])('rejects untitled multiple list sections on a %s flow before writing', async (status) => {
+    seed(status)
+    const res = await put({ nodes: [{ node_key: 'list', node_type: 'send_list', config: {
+      text: 'Choose', button_label: 'Options', sections: [
+        { title: '', rows: [{ reply_id: 'one', title: 'One', next_node_key: 'end' }] },
+        { title: '   ', rows: [{ reply_id: 'two', title: 'Two', next_node_key: 'end' }] },
+      ],
+    } }] })
+    expect(res.status).toBe(422)
+    const body = await res.json()
+    expect(body.issues.map((issue: { field: string }) => issue.field)).toEqual(['sections.0.title', 'sections.1.title'])
+    expect(h.rpc).not.toHaveBeenCalled()
+  })
+
   it('rejects an invalid graph on a live flow without touching nodes', async () => {
     seed('active')
     const res = await put({ entry_node_id: 'start', nodes: DANGLING_NODES })

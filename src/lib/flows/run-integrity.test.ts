@@ -6,7 +6,11 @@ const h = vi.hoisted(() => ({
   failingTables: new Set<string>(),
   sendText: vi.fn(async () => ({ whatsapp_message_id: "wamid.text" })),
   sendButtons: vi.fn(async () => ({ whatsapp_message_id: "wamid.buttons" })),
+  readPdf: vi.fn(async () => ({ id: 'pdf-message', name: 'curriculo.pdf', content: 'JVBERi0=' })),
+  sendEmail: vi.fn(async () => 'brevo-1'),
 }));
+
+vi.mock('./email-delivery', () => ({ readFlowPdf: h.readPdf, deliverFlowEmail: h.sendEmail }));
 
 vi.mock("./admin-client", async () => {
   const { createFakeDb } = await import("./fake-db.test-helper");
@@ -135,6 +139,48 @@ beforeEach(() => {
   h.failingTables.clear();
   h.sendText.mockClear();
   h.sendButtons.mockClear();
+  h.readPdf.mockReset().mockResolvedValue({ id: 'pdf-message', name: 'curriculo.pdf', content: 'JVBERi0=' });
+  h.sendEmail.mockReset().mockResolvedValue('brevo-1');
+});
+
+describe('receiving a PDF and forwarding it by email', () => {
+  function setupPdfJourney() {
+    setup('active', { current_node_key: 'pdf', vars: { nome: 'Ana', area: 'Financeiro' } });
+    h.tables.flow_nodes = [
+      { flow_id: 'flow-menu', node_key: 'pdf', node_type: 'collect_file', config: { prompt_text: 'Envie um PDF', var_key: 'curriculo', next_node_key: 'email' } },
+      { flow_id: 'flow-menu', node_key: 'email', node_type: 'send_email', config: { to: 'rh@example.com', subject: 'Currículo de {{vars.nome}}', text: 'Área: {{vars.area}}', attachment_var: 'curriculo', next_node_key: 'thanks', failure_next: 'failure' } },
+      { flow_id: 'flow-menu', node_key: 'thanks', node_type: 'send_message', config: { text: 'Recebemos seu currículo', next_node_key: 'end' } },
+      { flow_id: 'flow-menu', node_key: 'failure', node_type: 'send_message', config: { text: 'O RH verificará seu documento', next_node_key: 'end' } },
+      { flow_id: 'flow-menu', node_key: 'end', node_type: 'end', config: {} },
+    ];
+  }
+  it('captures the stored PDF, interpolates the email and confirms only after provider acceptance', async () => {
+    setupPdfJourney();
+    await dispatch({ kind: 'document', meta_message_id: 'incoming-pdf' });
+    expect(run('run-1').vars).toMatchObject({ curriculo: 'pdf-message' });
+    expect(h.sendEmail).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'email', expect.objectContaining({ subject: 'Currículo de Ana', text: 'Área: Financeiro' }));
+    expect(h.sendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Recebemos seu currículo' }));
+    expect(run('run-1').status).toBe('completed');
+  });
+  it('takes the failure route without sending the success confirmation', async () => {
+    setupPdfJourney(); h.sendEmail.mockRejectedValueOnce(new Error('uncertain'));
+    await dispatch({ kind: 'document', meta_message_id: 'incoming-pdf' });
+    expect(h.sendText).not.toHaveBeenCalledWith(expect.objectContaining({ text: 'Recebemos seu currículo' }));
+    expect(h.sendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'O RH verificará seu documento' }));
+  });
+  it('keeps waiting and does not email a document that could not be stored', async () => {
+    setupPdfJourney(); h.readPdf.mockRejectedValueOnce(new Error('not a pdf'));
+    await dispatch({ kind: 'document', meta_message_id: 'incoming-pdf' });
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(run('run-1').current_node_key).toBe('pdf');
+    expect(run('run-1').status).toBe('active');
+  });
+  it('does not treat a document filename as a text response to another question', async () => {
+    setupPdfJourney(); h.tables.flow_nodes[0].node_type = 'collect_input';
+    await dispatch({ kind: 'document', meta_message_id: 'incoming-pdf' });
+    expect(h.sendEmail).not.toHaveBeenCalled();
+    expect(run('run-1').vars).not.toHaveProperty('curriculo');
+  });
 });
 
 describe("closureForActiveRun", () => {

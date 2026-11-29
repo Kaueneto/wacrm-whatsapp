@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
-import { validateFlowForActivation } from '@/lib/flows/validate'
+import { validateFlowForActivation, validateListSectionTitles } from '@/lib/flows/validate'
 import { MAX_FLOW_TIMEOUT_HOURS } from '@/lib/flows/types'
 import { getT } from '@/lib/i18n/translate'
 
@@ -124,6 +124,11 @@ export async function PUT(
       { error: t('flows.timeoutHoursInvalid', { max: MAX_FLOW_TIMEOUT_HOURS }) },
       { status: 400 },
     )
+  }
+
+  const sectionErrors = Array.isArray(body.nodes) ? body.nodes.flatMap(validateListSectionTitles) : []
+  if (sectionErrors.length) {
+    return NextResponse.json({ error: sectionErrors[0].message, issues: sectionErrors }, { status: 422 })
   }
 
   const admin = supabaseAdmin()

@@ -801,6 +801,8 @@ async function processMessage(
               reply_title: contentText ?? '',
               meta_message_id: message.id,
             }
+          : message.type === 'document'
+          ? { kind: 'document', meta_message_id: message.id }
           : {
               kind: 'text',
               text: contentText ?? message.text?.body ?? '',

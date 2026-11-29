@@ -1627,6 +1627,11 @@
       "badgeEntry": "Entrada",
       "noNodesYet": "Aún no hay nodos.",
       "deleteNode": "Eliminar nodo",
+      "expandEditor": "Expand editor",
+      "restoreEditor": "Restore editor",
+      "legend": "Legend",
+      "nodeEditor": "Edit node",
+      "closeNodeEditor": "Close node editor",
       "canvasView": "Lienzo",
       "listView": "Lista",
       "noNodeSelected": "Ningún nodo seleccionado",
@@ -1640,6 +1645,28 @@
         "varKeyPlaceholder": "p. ej. name, email, company",
         "varKeyHelp": "Interpólala en preguntas posteriores y notas de transferencia con",
         "advanceAfterCapture": "Después de capturar, avanzar a",
+        "multiHelp": "Collects up to 30 messages and 12,000 characters in one variable, separated by newlines. Advances only with the completion button or keyword. Does not automatically extract structured fields.",
+        "multiDoneLabel": "Completion button (up to 20 characters)",
+        "multiDoneKeyword": "Text keyword to finish",
+        "idleEnable": "Remind and close on inactivity",
+        "idleHelp": "Timers start with the last reply or step entry. A new message resets them. Closing preserves the conversation history. Requires the server flow worker.",
+        "idleReminderMinutes": "Remind after (minutes without a reply)",
+        "idleCloseMinutes": "Close after (total minutes without a reply)",
+        "idleReminderText": "Reminder message",
+        "idleCloseText": "Closing message",
+        "emailHelp": "Configure Brevo in Settings → Integrations. Use captured variables in the subject and message. Success means accepted by Brevo, not inbox delivery. Configure a separate failure exit.",
+        "emailTo": "Recipient email",
+        "emailSubject": "Subject",
+        "emailText": "Message",
+        "emailAttachment": "PDF variable (name only; empty for no attachment)",
+        "emailSuccess": "Aceptado por el servidor de correo",
+        "emailFailure": "If sending fails or cannot be confirmed",
+        "fileStorageHelp": "The PDF stays linked to the conversation. To also forward it by email, connect this node to Send email and use the same attachment variable. PDF up to 5 MB.",
+        "routingDepartment": "Departamento de destino",
+        "routingChooseDepartment": "Selecciona el departamento",
+        "routingDestinationTeam": "Equipo de destino",
+        "routingNoTeams": "Este departamento aún no tiene equipos. Crea uno en Usuarios y equipos para transferir conversaciones.",
+        "routingRefresh": "Actualizar departamentos, equipos y agentes",
         "routingTeam": "Departamento / Equipo de destino",
         "routingKeepTeam": "Mantener equipo actual",
         "routingMode": "Forma de distribución",
@@ -1666,7 +1693,8 @@
         "addButton": "Agregar botón",
         "buttonLabel": "Texto del botón para expandir (≤20 caracteres)",
         "rowsHelp": "Filas (1–10 en total entre todas las secciones)",
-        "sectionTitlePlaceholder": "Título de la sección {count} (opcional)",
+        "sectionTitlePlaceholder": "Título de la sección {count}",
+        "multipleSectionTitlesHelp": "With multiple sections, each section title is required (up to 24 characters). Fill in the titles before saving or activating the flow.",
         "rowTitlePlaceholder": "Título de la fila (≤24)",
         "addRow": "Agregar fila",
         "addSection": "Agregar sección",
@@ -1753,6 +1781,18 @@
           "label": "Enviar archivo",
           "blurb": "Envía una imagen, video o documento"
         },
+        "collect_messages": {
+          "label": "Collect multiple messages",
+          "blurb": "Collects text until the customer indicates they are done"
+        },
+        "collect_file": {
+          "label": "Receive PDF",
+          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
+        },
+        "send_email": {
+          "label": "Send email",
+          "blurb": "Sends a message and an optional PDF through Brevo"
+        },
         "collect_input": {
           "label": "Capturar respuesta",
           "blurb": "Hace una pregunta y guarda la respuesta"
@@ -1780,6 +1820,8 @@
       }
     },
     "validation": {
+      "showDetails": "Show details",
+      "hideDetails": "Hide details",
       "noIssues": "Sin problemas. Listo para activar.",
       "summary": "{errorCount} {errorCount, plural, =1 {error} other {errores}}, {warningCount} {warningCount, plural, =1 {advertencia} other {advertencias}}",
       "jumpToNode": "Ir al nodo {key}"
@@ -2990,6 +3032,11 @@
   },
   "Validation": {
     "flows": {
+      "sectionNeedsTitle": "Section {n} needs a title when the list has multiple sections.",
+      "sectionTitleTooLong": "Section {n} title must contain at most {max} characters.",
+      "idleInvalid": "Set a reminder of at least 1 minute, followed by closure within 1,380 minutes. Messages must be at most 1,024 characters.",
+      "multiInvalid": "Provide a completion button of up to 20 characters and a completion keyword of up to 30 characters.",
+      "emailInvalidConfig": "Check email field {field}. Provide a recipient, subject, message and separate success and failure exits.",
       "handoffInvalidMode": "Elige una forma de distribución válida.",
       "handoffInvalidTeam": "Elige un equipo válido.",
       "handoffInvalidAgent": "Elige un agente válido para la transferencia.",
@@ -3134,6 +3181,7 @@
       "listRequiresButtonLabel": "La lista interactiva requiere un buttonLabel.",
       "listButtonLabelTooLong": "El buttonLabel \"{label}\" de la lista interactiva supera los {max} caracteres.",
       "listSectionCount": "La lista interactiva requiere de 1 a {max} secciones (tiene {got}).",
+      "listSectionFallback": "Opciones {n}",
       "listRowCount": "La lista interactiva requiere de 1 a {max} filas en total entre todas las secciones (tiene {got}).",
       "listRowMissingId": "A la fila de la lista interactiva le falta el id.",
       "duplicateRowId": "La lista interactiva tiene un id de fila duplicado: \"{id}\".",

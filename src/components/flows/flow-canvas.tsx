@@ -36,7 +36,14 @@
  * list view reads.
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   applyNodeChanges,
   Background,
@@ -44,7 +51,6 @@ import {
   Controls,
   Handle,
   MiniMap,
-  Panel,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -520,72 +526,74 @@ function FlowCanvasInner() {
   }
 
   return (
-    <>
-      <div className="h-full w-full overflow-hidden">
-        <ReactFlow
-          nodes={rfNodes}
-          edges={rfEdges}
-          nodeTypes={NODE_TYPES}
-          fitView
-          fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
-          proOptions={{ hideAttribution: true }}
-          onNodesChange={handleNodesChange}
-          onNodeDragStop={handleNodeDragStop}
-          onNodeClick={handleNodeClick}
-          onConnect={handleConnect}
-          onNodesDelete={handleNodesDelete}
-          onEdgesDelete={handleEdgesDelete}
-          // Default is "Backspace" only — accept both so Mac users
-          // hitting Delete (Fn+Backspace) get the same behavior.
-          deleteKeyCode={['Backspace', 'Delete']}
-          nodesConnectable={true}
-          edgesFocusable={true}
-          elementsSelectable={true}
-          // Lower default min/max zoom than the lib's defaults; the
-          // tiles already truncate their summary at a reasonable
-          // size, so we don't need to zoom past 1.5x.
-          minZoom={0.2}
-          maxZoom={1.5}
-        >
-          {/* Dot grid, matching the design's faint canvas backdrop. */}
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={22}
-            size={1.4}
-            color="var(--border)"
-          />
-          <Controls
-            className="!border-border !bg-card [&_button]:!border-border [&_button]:!bg-card [&_button:hover]:!bg-muted [&_button_svg]:!fill-foreground !overflow-hidden !rounded-xl !border !shadow-[0_6px_20px_-8px_rgba(0,0,0,0.5)]"
-            showInteractive={false}
-          />
-          <MiniMap
-            pannable
-            zoomable
-            nodeColor={(n) =>
-              nodeColors((n.data as NodeData).node.node_type).solid
-            }
-            nodeStrokeWidth={0}
-            nodeBorderRadius={3}
-            maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
-            className="!border-border !bg-card !rounded-xl !border !shadow-[0_6px_20px_-8px_rgba(0,0,0,0.5)]"
-          />
-          <Panel position="top-left" className="!top-4 !left-4">
-            <CanvasAddNodeButton t={t} />
-          </Panel>
-        </ReactFlow>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="border-border bg-card flex shrink-0 items-center border-b px-3 py-2">
+        <CanvasAddNodeButton t={t} />
       </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1 overflow-hidden">
+          <ReactFlow
+            nodes={rfNodes}
+            edges={rfEdges}
+            nodeTypes={NODE_TYPES}
+            fitView
+            fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+            proOptions={{ hideAttribution: true }}
+            onNodesChange={handleNodesChange}
+            onNodeDragStop={handleNodeDragStop}
+            onNodeClick={handleNodeClick}
+            onConnect={handleConnect}
+            onNodesDelete={handleNodesDelete}
+            onEdgesDelete={handleEdgesDelete}
+            // Default is "Backspace" only — accept both so Mac users
+            // hitting Delete (Fn+Backspace) get the same behavior.
+            deleteKeyCode={['Backspace', 'Delete']}
+            nodesConnectable={true}
+            edgesFocusable={true}
+            elementsSelectable={true}
+            // Lower default min/max zoom than the lib's defaults; the
+            // tiles already truncate their summary at a reasonable
+            // size, so we don't need to zoom past 1.5x.
+            minZoom={0.2}
+            maxZoom={1.5}
+          >
+            {/* Dot grid, matching the design's faint canvas backdrop. */}
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={22}
+              size={1.4}
+              color="var(--border)"
+            />
+            <Controls
+              className="!border-border !bg-card [&_button]:!border-border [&_button]:!bg-card [&_button:hover]:!bg-muted [&_button_svg]:!fill-foreground !overflow-hidden !rounded-xl !border !shadow-[0_6px_20px_-8px_rgba(0,0,0,0.5)]"
+              showInteractive={false}
+            />
+            <MiniMap
+              pannable
+              zoomable
+              nodeColor={(n) =>
+                nodeColors((n.data as NodeData).node.node_type).solid
+              }
+              nodeStrokeWidth={0}
+              nodeBorderRadius={3}
+              maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
+              className="!border-border !bg-card !rounded-xl !border !shadow-[0_6px_20px_-8px_rgba(0,0,0,0.5)]"
+            />
+          </ReactFlow>
+        </div>
 
-      <NodeEditSheet
-        node={selectedNode}
-        isEntry={selectedNode?.node_key === entryNodeId}
-        allNodes={builderNodes}
-        onClose={() => setSelectedNodeKey(null)}
-        onUpdateConfig={onSelectedUpdateConfig}
-        onDelete={handleDeleteSelected}
-        onSetEntry={handleSetEntry}
-        t={t}
-      />
-    </>
+        <NodeEditSheet
+          node={selectedNode}
+          isEntry={selectedNode?.node_key === entryNodeId}
+          allNodes={builderNodes}
+          onClose={() => setSelectedNodeKey(null)}
+          onUpdateConfig={onSelectedUpdateConfig}
+          onDelete={handleDeleteSelected}
+          onSetEntry={handleSetEntry}
+          t={t}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -624,7 +632,6 @@ function NodeEditSheet({
       </Sheet>
     );
   }
-  const meta = NODE_META[node.node_type];
   const c = nodeColors(node.node_type);
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
@@ -636,7 +643,9 @@ function NodeEditSheet({
           <NodeIconChip type={node.node_type} size={36} iconSize={18} />
           <div className="min-w-0 flex-1">
             <SheetTitle className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase">
-              <span style={{ color: c.text }}>{t(`nodes.${node.node_type}.label`)}</span>
+              <span style={{ color: c.text }}>
+                {t(`nodes.${node.node_type}.label`)}
+              </span>
               {isEntry && (
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-emerald-300 uppercase">
                   {t('badgeEntry')}
@@ -698,6 +707,9 @@ const ADD_NODE_TYPES: NodeType[] = [
   'send_message',
   'send_media',
   'collect_input',
+  'collect_file',
+  'collect_messages',
+  'send_email',
   'condition',
   'set_tag',
   'handoff',

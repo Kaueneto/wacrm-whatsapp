@@ -1159,8 +1159,12 @@ export async function sendInteractiveList(
     body: { text: bodyText },
     action: {
       button: buttonLabel,
-      sections: sections.map((s) => ({
-        ...(s.title ? { title: s.title } : {}),
+      sections: sections.map((s, index) => ({
+        ...(s.title?.trim()
+          ? { title: s.title.trim() }
+          : sections.length > 1
+            ? { title: ti('listSectionFallback', { n: index + 1 }) }
+            : {}),
         rows: s.rows.map((r) => ({
           id: r.id,
           title: r.title,
