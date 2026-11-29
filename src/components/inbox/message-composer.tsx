@@ -10,7 +10,7 @@ import {
 import {
   Send,
   LayoutTemplate,
-  Paperclip,
+  Smile,
   Image as ImageIcon,
   Video,
   FileText,
@@ -27,6 +27,17 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MorphMenu } from "@/components/ui/morph-menu";
+import dynamic from 'next/dynamic';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useTheme } from '@/hooks/use-theme';
+const EmojiPicker = dynamic(async () => {
+  const [{ default: Picker }, { default: emojiData }] = await Promise.all([
+    import('emoji-picker-react'), import('emoji-picker-react/data/emojis-pt'),
+  ]);
+  return function LocalizedPicker(props: React.ComponentProps<typeof Picker>) {
+    return <Picker {...props} emojiData={emojiData} />;
+  };
+}, { ssr: false });
 import { GatedButton } from "@/components/ui/gated-button";
 import {
   Dialog,
@@ -112,7 +123,7 @@ interface MediaDraft {
 interface MessageComposerProps {
   conversationId: string;
   sessionExpired: boolean;
-  onSend: (text: string, replyToId?: string) => void;
+  onSend: (text: string, replyToId?: string) => Promise<void>;
   onSendMedia: (payload: SendMediaPayload) => Promise<boolean>;
   onSendInteractive: (payload: InteractiveMessagePayload, replyToId?: string) => void;
   onOpenTemplates: () => void;
@@ -145,6 +156,9 @@ export function MessageComposer({
   const tGate = useTranslations("GatedButton");
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const { mode } = useTheme();
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -244,19 +258,22 @@ export function MessageComposer({
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed || sending || sessionExpired) return;
+    if (!trimmed || sendingRef.current || sessionExpired) return;
 
+    sendingRef.current = true;
     setSending(true);
     try {
-      onSend(trimmed, replyTo?.id);
+      const pending = onSend(trimmed, replyTo?.id);
       setText("");
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
       }
+      await pending;
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
-  }, [text, sending, sessionExpired, onSend, replyTo?.id]);
+  }, [text, sessionExpired, onSend, replyTo?.id]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -752,69 +769,34 @@ export function MessageComposer({
               below the textarea (basis-full + order-2) so the input gets
               the full width; on sm+ it sits inline before the textarea. */}
           <div className="order-2 flex basis-full items-end gap-2 sm:order-1 sm:basis-auto">
-          {/* Attach menu — photo / video / document. Voice has a direct action. */}
           <MorphMenu
-            key={`attachments-${conversationId}`}
-            label={t("attachMedia")}
-            title={readOnly ? t("readOnlyTitle") : t("attachMedia")}
-            disabled={inputsDisabled || busy}
-            size={36}
-            side="top"
-            align="start"
-            triggerIcon={
-              busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Paperclip className="h-4 w-4" />
-              )
-            }
+            key={conversationId} label={t("moreActions")} title={t("moreActions")}
+            disabled={readOnly || busy || sending} size={36} side="top" align="start"
+            triggerIcon={busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-5" />}
             items={[
-              { id: "photo", label: t("photo"), icon: ImageIcon, onClick: () => imageInputRef.current?.click() },
-              { id: "video", label: t("video"), icon: Video, onClick: () => videoInputRef.current?.click() },
-              { id: "document", label: t("document"), icon: FileText, onClick: () => documentInputRef.current?.click() },
+              { id: "photo", label: t("photo"), icon: ImageIcon, disabled: sessionExpired, onClick: () => imageInputRef.current?.click() },
+              { id: "video", label: t("video"), icon: Video, disabled: sessionExpired, onClick: () => videoInputRef.current?.click() },
+              { id: "document", label: t("document"), icon: FileText, disabled: sessionExpired, onClick: () => documentInputRef.current?.click() },
+              { id: "interactive-message", label: t("interactiveMessage"), icon: MessageSquareDashed, disabled: sessionExpired, onClick: openInteractiveBuilder, restoreFocus: false },
+              { id: "quick-replies", label: t("quickReplies"), icon: Zap, disabled: sessionExpired, onClick: () => setQuickReplyOpen(true), restoreFocus: false },
+              { id: "templates", label: t("sendTemplate"), icon: LayoutTemplate, onClick: onOpenTemplates, restoreFocus: false },
             ]}
           />
-
-          {/* More actions — interactive messages + quick replies. Gated on the
-              24h window like free-form text (interactive requires it). */}
-          <MorphMenu
-            key={conversationId}
-            label={t("moreActions")}
-            triggerIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            title={readOnly ? t("readOnlyTitle") : t("moreActions")}
-            disabled={inputsDisabled}
-            size={36}
-            side="top"
-            align="start"
-            items={[
-              {
-                id: "interactive-message",
-                label: t("interactiveMessage"),
-                icon: MessageSquareDashed,
-                onClick: () => openInteractiveBuilder(),
-                restoreFocus: false,
-              },
-              {
-                id: "quick-replies",
-                label: t("quickReplies"),
-                icon: Zap,
-                onClick: () => setQuickReplyOpen(true),
-                restoreFocus: false,
-              },
-            ]}
-          />
-
-          <GatedButton
-            variant="ghost"
-            size="sm"
-            canAct={!readOnly}
-            gateReason={tGate("reasons.sendMessages")}
-            title={readOnly ? undefined : t("sendTemplate")}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-foreground"
-            onClick={onOpenTemplates}
-          >
-            <LayoutTemplate className="h-4 w-4" />
-          </GatedButton>
+          <Popover open={emojiOpen} onOpenChange={setEmojiOpen}>
+            <PopoverTrigger render={<button type="button" aria-label="Emojis" title="Emojis" disabled={inputsDisabled} className="flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50" />}>
+              <Smile className="size-5" />
+            </PopoverTrigger>
+            <PopoverContent side="top" align="start" className="w-[min(350px,calc(100vw-24px))] overflow-hidden p-0" finalFocus={false}>
+              {emojiOpen && <EmojiPicker width="100%" height={390} colorScheme={mode} emojiStyle="native" previewConfig={{ showPreview: false }} labels={{ searchPlaceholder: 'Buscar emoji', searchLabel: 'Buscar emoji' }} onEmojiClick={({ emoji }) => {
+                const input = textareaRef.current;
+                const start = input?.selectionStart ?? text.length;
+                const end = input?.selectionEnd ?? start;
+                setText(current => current.slice(0, start) + emoji + current.slice(end));
+                setEmojiOpen(false);
+                requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(start + emoji.length, start + emoji.length); });
+              }} />}
+            </PopoverContent>
+          </Popover>
 
           <GatedButton
             variant="ghost"
@@ -866,7 +848,7 @@ export function MessageComposer({
               size="sm"
               canAct={!readOnly}
               gateReason={tGate("reasons.sendMessages")}
-              disabled={inputsDisabled || busy}
+              disabled={inputsDisabled || busy || sending}
               title={t("voiceNote")}
               aria-label={t("voiceNote")}
               onClick={() => void startRecording()}
