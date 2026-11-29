@@ -141,6 +141,35 @@
     "createdButNotApplied": "Se creó la etiqueta. Selecciónala en la lista para volver a aplicarla."
   },
   "Dashboard": {
+    "agent": {
+      "title": "Mi atención",
+      "description": "Tus conversaciones, tiempos de respuesta y la cola compartida de tus equipos.",
+      "currentMine": "Asignadas actualmente a ti.",
+      "new": "Nuevas conversaciones",
+      "newHint": "Conversaciones bajo tu responsabilidad recibidas en el período seleccionado.",
+      "average": "Tiempo medio de respuesta",
+      "averageHint": "Tiempo desde el primer mensaje sin responder del cliente hasta tu respuesta humana. Excluye mensajes del flujo y de IA.",
+      "resolved": "Resueltas en el período",
+      "resolvedHint": "Conversaciones asignadas a ti y cerradas en el período seleccionado.",
+      "noSamples": "Todavía no hay respuestas medidas",
+      "samples": "{count, plural, one {# respuesta medida} other {# respuestas medidas}}",
+      "samplesHint": "Tu promedio aparecerá después de responder a un cliente.",
+      "waiting": "Esperando mi respuesta",
+      "teamQueue": "Cola de mis equipos",
+      "oldest": "Mayor espera: {time}",
+      "nobodyWaiting": "Nadie está esperando ahora.",
+      "windows": "Ventanas por cerrar",
+      "windowsHint": "Esperando tu respuesta, con menos de dos horas en la ventana de 24 horas.",
+      "evolution": "Evolución de mis conversaciones",
+      "evolutionHint": "Conversaciones nuevas y resueltas en el período seleccionado.",
+      "unknown": "Contacto",
+      "activity": {
+        "inbound": "Nuevo mensaje de {name}",
+        "outbound": "Enviaste un mensaje a {name}",
+        "resolved": "Conversación con {name} cerrada",
+        "assigned": "Conversación con {name} asignada a ti"
+      }
+    },
     "cost": {
       "byTemplate": "Estimación por plantilla",
       "noTemplate": "Sin plantilla identificada",

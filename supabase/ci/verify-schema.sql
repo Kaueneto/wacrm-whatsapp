@@ -167,6 +167,12 @@ BEGIN
     RAISE EXCEPTION 'Team routing, claim support or FIFO queue is missing — check migrations 104 and 120';
   END IF;
 
+  IF to_regprocedure('public.agent_dashboard(integer,text)') IS NULL
+    OR has_function_privilege('anon','public.agent_dashboard(integer,text)','EXECUTE')
+    OR (SELECT prosecdef FROM pg_proc WHERE oid='public.agent_dashboard(integer,text)'::regprocedure) THEN
+    RAISE EXCEPTION 'Personal agent dashboard is missing or has incorrect privileges';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

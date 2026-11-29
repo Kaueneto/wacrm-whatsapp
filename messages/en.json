@@ -141,6 +141,35 @@
     "createdButNotApplied": "The tag was created. Select it from the list to try applying it again."
   },
   "Dashboard": {
+    "agent": {
+      "title": "My support dashboard",
+      "description": "Your conversations, response times and the shared queue of your teams.",
+      "currentMine": "Currently assigned to you.",
+      "new": "New conversations",
+      "newHint": "Conversations under your responsibility received in the selected period.",
+      "average": "Average response time",
+      "averageHint": "Time from the first unanswered customer message to your human response. Flow and AI messages are excluded.",
+      "resolved": "Resolved in the period",
+      "resolvedHint": "Conversations assigned to you and closed in the selected period.",
+      "noSamples": "No measured responses yet",
+      "samples": "{count, plural, one {# measured response} other {# measured responses}}",
+      "samplesHint": "Your average will appear after you reply to a customer.",
+      "waiting": "Waiting for my response",
+      "teamQueue": "My teams’ queue",
+      "oldest": "Longest wait: {time}",
+      "nobodyWaiting": "Nobody waiting at the moment.",
+      "windows": "Windows closing",
+      "windowsHint": "Awaiting your response, with less than two hours left in the 24-hour window.",
+      "evolution": "My conversations over time",
+      "evolutionHint": "New and resolved conversations in the selected period.",
+      "unknown": "Contact",
+      "activity": {
+        "inbound": "New message from {name}",
+        "outbound": "You sent a message to {name}",
+        "resolved": "Conversation with {name} closed",
+        "assigned": "Conversation with {name} assigned to you"
+      }
+    },
     "cost": {
       "byTemplate": "Estimate by template",
       "noTemplate": "No identified template",

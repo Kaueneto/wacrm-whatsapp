@@ -141,6 +141,35 @@
     "createdButNotApplied": "태그를 만들었습니다. 목록에서 태그를 선택해 다시 적용하세요."
   },
   "Dashboard": {
+    "agent": {
+      "title": "내 상담 현황",
+      "description": "내 대화와 응답 시간, 소속 팀의 공동 대기열입니다.",
+      "currentMine": "현재 나에게 배정된 대화입니다.",
+      "new": "새 대화",
+      "newHint": "선택한 기간에 접수되어 현재 담당하는 대화입니다.",
+      "average": "평균 응답 시간",
+      "averageHint": "고객의 첫 미응답 메시지부터 직접 답변하기까지의 시간입니다. 자동 흐름과 AI 메시지는 제외합니다.",
+      "resolved": "기간 내 해결",
+      "resolvedHint": "선택한 기간에 종료된 내 담당 대화입니다.",
+      "noSamples": "측정된 응답이 없습니다",
+      "samples": "측정된 응답 {count}개",
+      "samplesHint": "고객에게 답변하면 평균이 표시됩니다.",
+      "waiting": "내 답변 대기 중",
+      "teamQueue": "내 팀 대기열",
+      "oldest": "최장 대기: {time}",
+      "nobodyWaiting": "현재 대기 중인 고객이 없습니다.",
+      "windows": "응답 기한 임박",
+      "windowsHint": "내 답변을 기다리며 24시간 응답 창이 2시간 이내에 종료되는 대화입니다.",
+      "evolution": "내 상담 추이",
+      "evolutionHint": "선택한 기간의 새 대화와 해결된 대화입니다.",
+      "unknown": "연락처",
+      "activity": {
+        "inbound": "{name}의 새 메시지",
+        "outbound": "{name}에게 메시지를 보냈습니다",
+        "resolved": "{name}의 상담 종료",
+        "assigned": "{name}의 상담이 나에게 배정됨"
+      }
+    },
     "cost": {
       "byTemplate": "템플릿별 예상 비용",
       "noTemplate": "식별된 템플릿 없음",

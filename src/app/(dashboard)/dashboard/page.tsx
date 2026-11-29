@@ -32,6 +32,7 @@ import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
 import { SupportDashboard } from '@/components/dashboard/support-dashboard'
+import { AgentDashboard } from '@/components/dashboard/agent-dashboard'
 import { SupervisorDashboard } from '@/components/dashboard/supervisor-dashboard'
 import { WhatsAppCostCard } from '@/components/dashboard/whatsapp-cost-card'
 
@@ -39,11 +40,12 @@ const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
 
 export default function DashboardPage() {
-  const { accountId, accountRole, canEditSettings, profileLoading } = useAuth()
+  const { accountId, accountRole, canEditSettings, profileLoading, user } = useAuth()
   if (profileLoading || !accountId) return null
   if (accountRole === 'supervisor') {
     return <SupervisorDashboard key={accountId} />
   }
+  if (accountRole === 'agent') return <AgentDashboard key={`${accountId}:${user?.id}`} />
   if (!canEditSettings) return <SupportDashboard key={accountId} accountId={accountId} />
 
   return (

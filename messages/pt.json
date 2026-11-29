@@ -141,6 +141,35 @@
     "createdButNotApplied": "A tag foi criada. Selecione-a na lista para tentar aplicá-la novamente."
   },
   "Dashboard": {
+    "agent": {
+      "title": "Meu atendimento",
+      "description": "Suas conversas, tempos de resposta e a fila compartilhada das suas equipes.",
+      "currentMine": "Atualmente atribuídas a você.",
+      "new": "Novas conversas",
+      "newHint": "Conversas sob sua responsabilidade recebidas no período selecionado.",
+      "average": "Tempo médio de resposta",
+      "averageHint": "Tempo entre a primeira mensagem não respondida do cliente e sua resposta humana. Mensagens do fluxo e da IA ficam fora do cálculo.",
+      "resolved": "Resolvidas no período",
+      "resolvedHint": "Conversas atribuídas a você e encerradas no período selecionado.",
+      "noSamples": "Ainda não há respostas medidas",
+      "samples": "{count, plural, one {# resposta medida} other {# respostas medidas}}",
+      "samplesHint": "Sua média aparecerá depois que você responder a um cliente.",
+      "waiting": "Aguardando minha resposta",
+      "teamQueue": "Fila das minhas equipes",
+      "oldest": "Maior espera: {time}",
+      "nobodyWaiting": "Ninguém aguardando no momento.",
+      "windows": "Janelas fechando",
+      "windowsHint": "Aguardando sua resposta, com menos de duas horas restantes na janela de 24 horas.",
+      "evolution": "Evolução dos meus atendimentos",
+      "evolutionHint": "Novas conversas e resolvidas no período selecionado.",
+      "unknown": "Contato",
+      "activity": {
+        "inbound": "Nova mensagem de {name}",
+        "outbound": "Você enviou uma mensagem para {name}",
+        "resolved": "Atendimento de {name} encerrado",
+        "assigned": "Atendimento de {name} atribuído a você"
+      }
+    },
     "cost": {
       "byTemplate": "Estimativa por template",
       "noTemplate": "Sem template identificado",

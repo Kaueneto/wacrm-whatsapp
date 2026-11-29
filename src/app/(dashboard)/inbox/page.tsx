@@ -631,6 +631,7 @@ function InboxPageInner() {
             onConversationsLoaded={handleConversationsLoaded}
             resyncToken={resyncToken}
             initialFilter={parseInboxFilter(searchParams.get("filter"))}
+            initialAssignee={searchParams.get("assignee") === 'mine' ? 'mine' : null}
           />
         </div>
 

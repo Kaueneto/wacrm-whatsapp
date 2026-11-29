@@ -50,6 +50,7 @@ interface ConversationListProps {
    */
   resyncToken?: number;
   initialFilter?: InboxFilter;
+  initialAssignee?: 'mine' | null;
 }
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
@@ -66,6 +67,7 @@ export function ConversationList({
   onConversationsLoaded,
   resyncToken = 0,
   initialFilter = "all",
+  initialAssignee = null,
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
   const canManageTags = useCan("edit-settings");
@@ -135,7 +137,7 @@ export function ConversationList({
   const [tagCatalogState, setTagCatalogState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
-  const [selectedAssignee, setSelectedAssignee] = useState<string | null>(null);
+  const [selectedAssignee, setSelectedAssignee] = useState<string | null>(initialAssignee);
 
   // Keep the latest callback in a ref so the fetch effect below can
   // have a stable, empty-dep identity. Previously the fetch useCallback
