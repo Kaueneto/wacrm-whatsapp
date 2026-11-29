@@ -48,7 +48,10 @@ export function PortfolioAnalytics({
   const [metric, setMetric] = useState('amount');
   const [grouping, setGrouping] = useState('project');
   const moneyMetric = metric === 'amount';
-  const category = moneyMetric ? 'Principal vencido' : 'Contratos em atraso';
+  const principalLabel = analysis.usesCalculated
+    ? 'Principal vencido com reajuste'
+    : 'Principal base vencido';
+  const category = moneyMetric ? principalLabel : 'Contratos em atraso';
   const format = moneyMetric ? money : (value: number) => String(value);
   const aging = analysis.aging.map((bucket) => ({
     label: bucket.label,
@@ -97,11 +100,18 @@ export function PortfolioAnalytics({
             value={metric}
             onChange={(e) => setMetric(e.target.value)}
           >
-            <option value="amount">Principal vencido</option>
+            <option value="amount">{principalLabel}</option>
             <option value="contracts">Quantidade de contratos</option>
           </select>
         </label>
       </div>
+      <p className="text-muted-foreground text-xs" role="status">
+        {analysis.usesCalculated
+          ? 'Principal com reajuste por índices, sem juros ou multa. O saldo total aberto inclui os encargos calculados pelo UAU.'
+          : demo
+            ? 'Valores base da demonstração, sem reajustes ou encargos.'
+            : 'Valores base, sem reajustes ou encargos. Sincronize todo o recorte na mesma data para exibir os valores atualizados.'}
+      </p>
       {analysis.references.length > 1 && (
         <p
           role="status"
@@ -311,8 +321,10 @@ export function PortfolioAnalytics({
                     'Empresa | Obra',
                     'Contratos',
                     'Em atraso',
-                    'Principal vencido',
-                    'Saldo aberto',
+                    principalLabel,
+                    analysis.usesCalculated
+                      ? 'Saldo atualizado com encargos'
+                      : 'Saldo base aberto',
                     'Participação',
                     'Maior atraso',
                     'Alertas',
@@ -386,10 +398,10 @@ export function PortfolioAnalytics({
       </div>
       <p className="text-muted-foreground text-[11px]">
         Os indicadores representam o recorte importado e filtrado, não toda a
-        base do UAU. Os valores desta aba usam o principal base, sem reajustes
-        ou encargos. O principal vencido operacional considera contratos em
-        atraso; pagamentos conciliados, cancelamentos e conferências são
-        exibidos separadamente.
+        base do UAU. Os valores seguem a mesma base financeira do resumo da
+        carteira. O principal vencido operacional considera contratos em atraso;
+        pagamentos conciliados, cancelamentos e conferências são exibidos
+        separadamente.
       </p>
     </div>
   );

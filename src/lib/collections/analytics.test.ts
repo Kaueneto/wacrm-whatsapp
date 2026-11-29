@@ -44,6 +44,94 @@ function card(
 }
 
 describe('collection portfolio analytics', () => {
+  function indexed(row: PortfolioCard, principal: number, total: number) {
+    row.snapshot!.calculated = {
+      referenceDate: row.snapshot!.referenceDate,
+      updatedAt: '2026-11-27T18:00:00Z',
+      overduePrincipalCents: principal,
+      openPrincipalCents: principal,
+      overdueTotalCents: total,
+      openTotalCents: total,
+    };
+    return row;
+  }
+  it('matches the validated 20-sale portfolio across concentration, aging and company totals', () => {
+    const amounts = [
+      [49900, 72276, 74131, 17],
+      [55000, 66359, 67951, 12],
+      [49899, 60061, 61502, 12],
+      [55000, 66405, 67998, 12],
+      [55000, 66450, 68266, 22],
+      [223550, 243798, 249648, 12],
+      [91500, 100038, 102605, 17],
+      [55000, 60132, 61575, 12],
+      [55000, 60132, 61675, 17],
+      [85800, 94244, 96506, 12],
+      [72820, 72820, 74688, 17],
+      [64900, 64900, 66565, 17],
+      [66900, 66900, 68394, 7],
+      [66900, 66900, 68394, 7],
+      [8930000, 9895088, 12832816, 434],
+      [8930000, 9895088, 12832816, 434],
+      [64900, 64900, 66760, 26],
+      [64900, 64900, 66328, 6],
+      [122900, 122900, 125604, 6],
+      [64900, 64900, 66328, 6],
+    ];
+    const rows = amounts.map(([base, principal, total, delay], index) =>
+      indexed(
+        card(String(index), 'overdue', base, delay, '14', 'TGLII'),
+        principal,
+        total
+      )
+    );
+    const result = portfolioAnalytics(rows);
+    expect(result.usesCalculated).toBe(true);
+    expect(result.overdueCents).toBe(21269191);
+    expect(result.projects[0]).toMatchObject({
+      overdueCents: 21269191,
+      share: 1,
+    });
+    expect(result.companies[0].amountCents).toBe(21269191);
+    expect(
+      result.aging.reduce((sum, bucket) => sum + bucket.amountCents, 0)
+    ).toBe(21269191);
+    expect(result.lateCents).toBe(19790176);
+    expect(result.openCents).toBe(27180550);
+  });
+  it('keeps the entire recorte on base amounts when calculated values are missing or stale', () => {
+    const updated = indexed(card('a', 'overdue', 49900, 17), 72276, 74131);
+    const legacy = card('b', 'overdue', 10000, 60);
+    expect(portfolioAnalytics([updated, legacy])).toMatchObject({
+      usesCalculated: false,
+      overdueCents: 59900,
+    });
+    const stale = indexed(card('c', 'overdue', 10000, 60), 12000, 12500);
+    stale.snapshot!.calculated!.referenceDate = '2026-11-26';
+    expect(portfolioAnalytics([updated, stale])).toMatchObject({
+      usesCalculated: false,
+      overdueCents: 59900,
+    });
+    stale.snapshot!.referenceDate = '2026-11-26';
+    expect(portfolioAnalytics([updated, stale]).usesCalculated).toBe(false);
+    expect(portfolioAnalytics([updated]).overdueCents).toBe(72276);
+  });
+  it('excludes paid, cancelled and uncertain debt from indexed operational totals', () => {
+    const result = portfolioAnalytics([
+      indexed(card('a', 'overdue', 10000, 60), 12000, 13000),
+      indexed(card('b', 'review', 20000, 90), 24000, 25000),
+      indexed(card('c', 'cancelled', 30000, 90), 36000, 37000),
+      indexed(card('d', 'paid', 0, 0), 0, 0),
+      card('e', 'excluded', 40000, 100),
+    ]);
+    expect(result).toMatchObject({
+      usesCalculated: true,
+      overdueCents: 12000,
+      lateCents: 12000,
+      reviewCents: 24000,
+      overdueContracts: 1,
+    });
+  });
   it('keeps blocked and uncertain debt out of operational overdue charts', () => {
     const result = portfolioAnalytics([
       card('a', 'overdue', 10000, 20),

@@ -1,4 +1,5 @@
 import type { FinancialState, PortfolioCard } from './portfolio-types';
+import { calculatedPortfolioTotals } from './calculated-finance';
 
 export const agingRanges = [
   { label: '1–19 dias', from: 1, to: 19 },
@@ -34,6 +35,13 @@ export interface ProjectAnalysis {
 
 /** One contract per imported snapshot; uncertain/blocked debt stays out of operational overdue totals. */
 export function portfolioAnalytics(rows: PortfolioCard[]) {
+  const included = rows.filter((row) => row.snapshot?.state !== 'excluded');
+  // Match the summary's all-or-nothing policy: do not mix legacy base amounts
+  // with indexed principal or calculated positions from different dates.
+  const usesCalculated =
+    included.length > 0 &&
+    included.every((row) => row.snapshot) &&
+    calculatedPortfolioTotals(included.map((row) => row.snapshot!)) !== null;
   const projects = new Map<string, ProjectAnalysis>();
   const states = new Map<FinancialState, number>();
   const aging = agingRanges.map((range) => ({
@@ -55,10 +63,15 @@ export function portfolioAnalytics(rows: PortfolioCard[]) {
         ? 'overdue'
         : (row.operation as FinancialState));
     if (state === 'excluded') continue;
+    const principal = usesCalculated
+      ? row.snapshot!.calculated!.overduePrincipalCents
+      : row.principalCents;
     states.set(state, (states.get(state) ?? 0) + 1);
     if (row.snapshot?.referenceDate) references.add(row.snapshot.referenceDate);
-    const open =
-      row.snapshot?.openCents ?? (state === 'paid' ? 0 : row.principalCents);
+    const open = usesCalculated
+      ? row.snapshot!.calculated!.openTotalCents
+      : (row.snapshot?.openCents ??
+        (state === 'paid' ? 0 : row.principalCents));
     openCents += open;
     const key = `${row.company}|${row.work}`;
     const project = projects.get(key) ?? {
@@ -80,26 +93,26 @@ export function portfolioAnalytics(rows: PortfolioCard[]) {
     project.openCents += open;
     if (state === 'review') {
       project.review++;
-      reviewCents += row.principalCents;
+      reviewCents += principal;
     }
     if (state === 'cancelled') project.cancelled++;
     if (state === 'overdue') {
-      overdueCents += row.principalCents;
+      overdueCents += principal;
       overdueContracts++;
-      project.overdueCents += row.principalCents;
+      project.overdueCents += principal;
       project.overdueContracts++;
       project.maxDelay = Math.max(project.maxDelay, row.delay);
       const range = aging.find(
         (bucket) => row.delay >= bucket.from && row.delay <= bucket.to
       );
       if (range) {
-        range.amountCents += row.principalCents;
+        range.amountCents += principal;
         range.contracts++;
       }
       if (row.delay >= 55) {
-        lateCents += row.principalCents;
+        lateCents += principal;
         lateContracts++;
-        project.lateCents += row.principalCents;
+        project.lateCents += principal;
       }
     }
     projects.set(key, project);
@@ -127,6 +140,7 @@ export function portfolioAnalytics(rows: PortfolioCard[]) {
     companies.set(project.company, company);
   }
   return {
+    usesCalculated,
     projects: byProject,
     companies: [...companies.values()].sort(
       (a, b) => b.amountCents - a.amountCents
