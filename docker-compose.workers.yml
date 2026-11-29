@@ -1,0 +1,34 @@
+name: octa-workers
+
+x-worker: &worker
+  image: octa-workers:local
+  build:
+    context: .
+    dockerfile: Dockerfile.worker
+  env_file:
+    - .env.workers
+  init: true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
+services:
+  campaign-worker:
+    <<: *worker
+    command: ['node', '--import', 'tsx', 'scripts/campaign-worker.ts']
+    stop_grace_period: 45s
+  flow-worker:
+    <<: *worker
+    command: ['node', '--import', 'tsx', 'scripts/flow-worker.ts']
+    stop_grace_period: 45s
+  collection-worker:
+    <<: *worker
+    command: ['node', '--import', 'tsx', 'scripts/collection-worker.ts']
+    stop_grace_period: 30m
+  webhook-worker:
+    <<: *worker
+    command: ['node', '--import', 'tsx', 'scripts/whatsapp-webhook-worker.ts']
+    stop_grace_period: 60s

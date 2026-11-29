@@ -2,6 +2,8 @@
 .github
 .next
 node_modules
+.cache
+.runtime
 docs
 mcp-server
 supabase
