@@ -157,10 +157,11 @@ it('keeps all seven CSV recipients when created contacts are stored without a pl
     name: `Contato ${i}`,
     phone: `${i === 0 ? '+' : ''}556299999000${i}`,
   }));
+  contacts[0].phone = '+55 (62) 99999-0000';
   vi.mocked(findOrCreateContact).mockImplementation(
     async (_db, _account, _user, input) => ({
       id: contacts.find(
-        (c) => c.phone.replace(/^\+/, '') === input.phone.replace(/^\+/, '')
+        (c) => c.phone.replace(/\D/g, '') === input.phone.replace(/\D/g, '')
       )!.id,
       created: true,
     })
@@ -190,8 +191,8 @@ it('keeps all seven CSV recipients when created contacts are stored without a pl
       templateId: 'template',
       audience: {
         type: 'csv',
-        csvContacts: contacts.map((c) => ({
-          phone: `+${c.phone.replace(/^\+/, '')}`,
+        csvContacts: contacts.map((c, i) => ({
+          phone: `+556299999000${i}`,
           name: c.name,
         })),
       },
@@ -206,9 +207,9 @@ it('keeps all seven CSV recipients when created contacts are stored without a pl
   expect(db.rpc).toHaveBeenCalledWith(
     'enqueue_broadcast',
     expect.objectContaining({
-      p_recipients: contacts.map((c) => ({
+      p_recipients: contacts.map((c, i) => ({
         contact_id: c.id,
-        phone: `+${c.phone.replace(/^\+/, '')}`,
+        phone: `+556299999000${i}`,
         name: c.name,
         params: [c.name, 'teste'],
       })),

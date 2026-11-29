@@ -1,10 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { decrypt } from '@/lib/whatsapp/encryption';
-import {
-  isValidE164,
-  parseInternationalPhone,
-  sanitizePhoneForMeta,
-} from '@/lib/whatsapp/phone-utils';
+import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
 import { fetchAllPages, fetchAllInChunks } from '@/lib/supabase/paged-query';
 import {
   fetchTaggedContactIds,
@@ -348,11 +344,13 @@ async function prepareCrmRecipients(
   for (const contact of contacts) {
     // Stored contacts also use the digits-only format returned by contact creation.
     // The strict leading-plus check belongs to raw CSV input above.
-    if (!isValidE164(contact.phone)) {
+    const phone = parseInternationalPhone(
+      `+${contact.phone.trim().replace(/^\+/, '')}`
+    );
+    if (!phone) {
       invalid++;
       continue;
     }
-    const phone = sanitizePhoneForMeta(contact.phone);
     if (seen.has(phone)) {
       duplicates++;
       continue;
