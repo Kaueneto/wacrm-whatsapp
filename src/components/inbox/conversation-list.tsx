@@ -10,6 +10,7 @@ import {
   hasConversationActivity,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, filterByAssignee, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { orderServiceConversations, serviceQueuePositions } from "@/lib/inbox/queue-order";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, ListFilter, Tag as TagIcon, X, UserRound } from "lucide-react";
@@ -223,6 +224,7 @@ export function ConversationList({
     return m;
   }, [tags]);
 
+  const queuePositions = useMemo(() => serviceQueuePositions(conversations), [conversations]);
   const filtered = useMemo(() => {
     let result = filterByAssignee(applyInboxFilter(conversations, filter, now), selectedAssignee, user?.id);
 
@@ -246,7 +248,7 @@ export function ConversationList({
       });
     }
 
-    return result;
+    return orderServiceConversations(result);
   }, [conversations, filter, now, search, selectedTagIds, selectedCompany, selectedAssignee, user?.id]);
 
   const toggleTag = useCallback((id: string) => {
@@ -533,6 +535,7 @@ export function ConversationList({
                   onToggleTags={toggleLabelDisplay}
                   assigneeName={conv.assigned_agent_id ? assigneeNames?.[conv.assigned_agent_id] : undefined}
                   assignedToMe={!!user?.id && conv.assigned_agent_id === user.id}
+                  queuePosition={queuePositions.get(conv.id)}
                   t={t}
                 />
               ))}
@@ -552,6 +555,7 @@ interface ConversationItemProps {
   onToggleTags: () => void;
   assigneeName?: string;
   assignedToMe: boolean;
+  queuePosition?: number;
   t: ReturnType<typeof useTranslations>;
 }
 
@@ -563,6 +567,7 @@ function ConversationItem({
   onToggleTags,
   assigneeName,
   assignedToMe,
+  queuePosition,
   t,
 }: ConversationItemProps) {
   const dateLocale = getDateLocale(useLocale());
@@ -633,7 +638,13 @@ function ConversationItem({
               />
             </div>
           </div>
-          <div className="mt-1.5 flex min-w-0">
+          <div className="mt-1.5 flex min-w-0 flex-wrap gap-1">
+            {queuePosition !== undefined && (
+              <span className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-semibold",
+                queuePosition === 1 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+                {t(queuePosition === 1 ? "queueNext" : "queuePosition", { position: queuePosition })}
+              </span>
+            )}
             <span
               title={assigneeLabel}
               className={cn(

@@ -494,6 +494,8 @@
       "filterStatus": "Status",
       "filterByAgent": "Atendente",
       "teamQueue": "Fila da equipe",
+      "queueNext": "Próximo a atender · 1º",
+      "queuePosition": "{position}º na fila",
       "allAgents": "Todos os atendentes",
       "filterMine": "Meus atendimentos",
       "loadingAgents": "Carregando atendentes…",

@@ -163,6 +163,10 @@ BEGIN
     RAISE EXCEPTION 'anon can execute dashboard_overview — migration 059 grants are wrong';
   END IF;
 
+  IF NOT public.support_queue_ready() THEN
+    RAISE EXCEPTION 'Team routing, claim support or FIFO queue is missing — check migrations 104 and 120';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

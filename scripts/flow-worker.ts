@@ -20,6 +20,11 @@ async function main() {
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
   if (process.argv.includes('--check')) {
+    const routing = await db.rpc('support_queue_ready');
+    if (routing.error || routing.data !== true)
+      throw new Error(
+        'Fila de atendimento indisponível. Confira as migrations 104 e 120.'
+      );
     const check = await db.rpc('claim_flow_inactivity', { p_limit: 0 });
     if (check.error)
       throw new Error('Processador indisponível. Confira a migration 113.');

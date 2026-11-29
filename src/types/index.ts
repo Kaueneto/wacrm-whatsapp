@@ -177,6 +177,8 @@ export interface Conversation {
   team_id?: string | null;
   /** Unassigned conversations in this queue can be claimed by destination team members. */
   team_queue_enabled?: boolean;
+  /** Stable queue entry; additional messages do not change the customer's turn. */
+  queue_entered_at?: string | null;
   last_message_text?: string;
   last_message_at?: string;
   unread_count: number;

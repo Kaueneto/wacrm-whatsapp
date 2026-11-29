@@ -494,6 +494,8 @@
       "filterStatus": "상태",
       "filterByAgent": "상담원",
       "teamQueue": "팀 대기열",
+      "queueNext": "다음 상담 · 1번",
+      "queuePosition": "대기 순서 {position}번",
       "allAgents": "모든 상담원",
       "filterMine": "내 대화",
       "loadingAgents": "상담원을 불러오는 중…",

@@ -494,6 +494,8 @@
       "filterStatus": "Status",
       "filterByAgent": "Agent",
       "teamQueue": "Team queue",
+      "queueNext": "Next to serve · 1st",
+      "queuePosition": "Queue position {position}",
       "allAgents": "All agents",
       "filterMine": "My conversations",
       "loadingAgents": "Loading agents…",

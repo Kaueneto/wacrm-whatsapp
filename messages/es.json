@@ -494,6 +494,8 @@
       "filterStatus": "Estado",
       "filterByAgent": "Agente",
       "teamQueue": "Cola del equipo",
+      "queueNext": "Siguiente · 1.º",
+      "queuePosition": "Puesto {position} en la cola",
       "allAgents": "Todos los agentes",
       "filterMine": "Mis conversaciones",
       "loadingAgents": "Cargando agentes…",
