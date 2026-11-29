@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { allowedPredecessors, isRecipientStatus } from '@/lib/broadcast-status';
 
-import { normalizePhone } from '@/lib/whatsapp/phone-utils';
+import { brazilianMobilePhoneVariants } from '@/lib/whatsapp/phone-utils';
 
 export interface RecipientStatusFailure {
   code: number;
@@ -55,12 +55,7 @@ export async function applyBroadcastRecipientStatus(
 }
 
 export function broadcastReplyPhoneVariants(phone: string): string[] {
-  const digits = normalizePhone(phone);
-  if (!digits) return [];
-  const brazilianMobile = /^(55[1-9]\d)(9?)([6-9]\d{7})$/.exec(digits);
-  if (!brazilianMobile) return [digits];
-  const [, prefix, ninthDigit, subscriber] = brazilianMobile;
-  return [digits, `${prefix}${ninthDigit ? '' : '9'}${subscriber}`];
+  return brazilianMobilePhoneVariants(phone);
 }
 
 export async function flagBroadcastReply(

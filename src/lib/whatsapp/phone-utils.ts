@@ -17,6 +17,29 @@ export function normalizePhone(phone: string): string {
   return phone.replace(/\D/g, '')
 }
 
+/** Contact identity only. Keep the original number when addressing a message.
+ * Meta can report Brazilian mobile numbers without the added ninth digit.
+ * Never apply this rule to landlines, other countries, or arbitrary suffixes.
+ */
+export function contactPhoneKey(phone: string): string {
+  return normalizePhone(phone).replace(/^(55[1-9]\d)9([6-9]\d{7})$/, '$1$2')
+}
+
+export function brazilianMobilePhoneVariants(phone: string): string[] {
+  const digits = normalizePhone(phone)
+  if (!digits) return []
+  const match = /^(55[1-9]\d)(9?)([6-9]\d{7})$/.exec(digits)
+  if (!match) return [digits]
+  return [digits, `${match[1]}${match[2] ? '' : '9'}${match[3]}`]
+}
+
+/** Lookup variants must not be used as automatic send/retry destinations. */
+export function contactPhoneVariants(phone: string): string[] {
+  return [
+    ...new Set(brazilianMobilePhoneVariants(phone).flatMap(phoneVariants)),
+  ]
+}
+
 /**
  * Compare two phone numbers accounting for trunk prefix differences.
  * e.g. "370063949836" (with trunk 0) matches "37063949836" (without trunk 0)
@@ -76,7 +99,9 @@ export function isValidE164(phone: string): boolean {
  * `+` load-bearing at every boundary where raw input enters is what the
  * error messages ("E.164 format, e.g. +14155550123") already promised.
  */
-export function parseInternationalPhone(raw: string | null | undefined): string | null {
+export function parseInternationalPhone(
+  raw: string | null | undefined
+): string | null {
   if (!raw) return null
   const compact = raw.trim().replace(/[\s().-]/g, '')
   if (!compact.startsWith('+')) return null

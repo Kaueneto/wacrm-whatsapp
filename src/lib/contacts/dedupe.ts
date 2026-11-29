@@ -3,7 +3,8 @@ import {
   normalizePhone,
   parseInternationalPhone,
   phonesMatch,
-  phoneVariants,
+  contactPhoneKey,
+  contactPhoneVariants,
 } from "@/lib/whatsapp/phone-utils";
 
 /**
@@ -11,15 +12,14 @@ import {
  * manual contact form, and CSV import so all paths agree on what
  * "same number" means (issue #212).
  *
- * The canonical key is `normalizePhone` (digits-only) — the same form
- * the DB stores in the generated `contacts.phone_normalized` column
- * and enforces unique per account. `phonesMatch` adds trunk-prefix
- * tolerance for the softer "possible duplicate" surfaces.
+ * Brazilian mobile numbers with and without the ninth digit share an
+ * identity. Keep the stored phone intact for sends; names never identify
+ * contacts. Trunk-prefix variants remain softer possible matches.
  */
 
-/** Canonical de-dup key for a phone string (digits only). */
+/** Canonical contact identity, including Brazilian mobile aliases. */
 export function normalizeKey(phone: string): string {
-  return normalizePhone(phone);
+  return contactPhoneKey(phone);
 }
 
 /** Minimal shape we need back from a contacts lookup. */
@@ -37,7 +37,7 @@ export interface ExistingContact {
 export async function findExistingContact(
   db: SupabaseClient,
   accountId: string,
-  phone: string,
+  phone: string
 ): Promise<ExistingContact | null> {
   const normalized = normalizePhone(phone);
   if (!normalized) return null;
@@ -46,7 +46,7 @@ export async function findExistingContact(
     .from("contacts")
     .select("*")
     .eq("account_id", accountId)
-    .in("phone_normalized", phoneVariants(normalized));
+    .in("phone_normalized", contactPhoneVariants(normalized));
 
   if (error || !data) return null;
 
@@ -55,10 +55,11 @@ export async function findExistingContact(
 
 export function pickBestPhoneMatch<T extends { phone: string }>(
   candidates: T[],
-  phone: string,
+  phone: string
 ): T | null {
   const key = normalizeKey(phone);
   return (
+    candidates.find((c) => normalizePhone(c.phone) === normalizePhone(phone)) ??
     candidates.find((c) => normalizeKey(c.phone) === key) ??
     candidates.find((c) => phonesMatch(c.phone, phone)) ??
     null
@@ -70,7 +71,10 @@ export function pickBestPhoneMatch<T extends { phone: string }>(
  * `phone` (vs only a fuzzy trunk-variant match). The form hard-blocks
  * exact matches but only warns on fuzzy ones.
  */
-export function isExactMatch(existing: ExistingContact, phone: string): boolean {
+export function isExactMatch(
+  existing: ExistingContact,
+  phone: string
+): boolean {
   return normalizeKey(existing.phone) === normalizeKey(phone);
 }
 
@@ -99,7 +103,7 @@ export function isUniqueViolation(error: unknown): boolean {
  * are reported as invalid here, before anything is written.
  */
 export function dedupeByPhone<T extends { phone: string }>(
-  rows: T[],
+  rows: T[]
 ): { unique: T[]; duplicates: number; invalid: number } {
   const seen = new Set<string>();
   const unique: T[] = [];
@@ -107,11 +111,12 @@ export function dedupeByPhone<T extends { phone: string }>(
   let invalid = 0;
 
   for (const row of rows) {
-    const key = parseInternationalPhone(row.phone);
-    if (!key) {
+    const parsed = parseInternationalPhone(row.phone);
+    if (!parsed) {
       invalid++;
       continue;
     }
+    const key = normalizeKey(parsed);
     if (seen.has(key)) {
       duplicates++;
       continue;

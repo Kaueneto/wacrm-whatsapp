@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { decrypt } from '@/lib/whatsapp/encryption';
-import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import {
+  contactPhoneKey,
+  parseInternationalPhone,
+} from '@/lib/whatsapp/phone-utils';
 import { fetchAllPages, fetchAllInChunks } from '@/lib/supabase/paged-query';
 import {
   fetchTaggedContactIds,
@@ -360,11 +363,12 @@ async function prepareCrmRecipients(
       invalid++;
       continue;
     }
-    if (seen.has(phone)) {
+    const key = contactPhoneKey(phone);
+    if (seen.has(key)) {
       duplicates++;
       continue;
     }
-    seen.add(phone);
+    seen.add(key);
     const params = resolveVariables(
       definition.variables,
       contact,

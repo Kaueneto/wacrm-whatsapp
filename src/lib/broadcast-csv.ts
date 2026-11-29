@@ -19,7 +19,10 @@
  * logic has to live outside the component to be testable.
  */
 
-import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import {
+  contactPhoneKey,
+  parseInternationalPhone,
+} from '@/lib/whatsapp/phone-utils';
 import {
   decodeContactCsv,
   parseContactCsv,
@@ -70,7 +73,8 @@ export function reviewBroadcastContacts(source: BroadcastCsvContact[]) {
         reason,
       };
     const normalized = `+${digits}`;
-    const previous = seen.get(normalized);
+    const key = contactPhoneKey(normalized);
+    const previous = seen.get(key);
     if (previous !== undefined)
       return {
         ...item,
@@ -79,7 +83,7 @@ export function reviewBroadcastContacts(source: BroadcastCsvContact[]) {
         normalized,
         reason: `Telefone repetido na linha ${previous}. Apenas a primeira ocorrência entra no público.`,
       };
-    seen.set(normalized, index + 2);
+    seen.set(key, index + 2);
     contacts.push(
       item.name?.trim()
         ? { phone: normalized, name: item.name.trim() }

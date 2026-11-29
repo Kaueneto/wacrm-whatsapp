@@ -10,6 +10,18 @@ import {
 } from "./dedupe";
 
 describe("normalizeKey", () => {
+  it("identifies a Brazilian mobile with or without the ninth digit", () => {
+    expect(normalizeKey("+55 (62) 99876-5432")).toBe(
+      normalizeKey("556298765432")
+    );
+    expect(normalizeKey("5562998765432")).not.toBe(
+      normalizeKey("5561998765432")
+    );
+    expect(normalizeKey("556293215432")).not.toBe(normalizeKey("55623215432"));
+    expect(normalizeKey("5491198765432")).not.toBe(
+      normalizeKey("549118765432")
+    );
+  });
   it("strips every non-digit", () => {
     expect(normalizeKey("+1 (555) 123-4567")).toBe("15551234567");
     expect(normalizeKey("15551234567")).toBe("15551234567");
@@ -22,15 +34,15 @@ describe("normalizeKey", () => {
 
 describe("isExactMatch", () => {
   it("treats different formatting of the same digits as exact", () => {
-    expect(isExactMatch({ id: "1", phone: "+1 555-123-4567" }, "15551234567")).toBe(
-      true,
-    );
+    expect(
+      isExactMatch({ id: "1", phone: "+1 555-123-4567" }, "15551234567")
+    ).toBe(true);
   });
 
   it("is false for a trunk-variant (fuzzy) match", () => {
-    expect(isExactMatch({ id: "1", phone: "37063949836" }, "370063949836")).toBe(
-      false,
-    );
+    expect(
+      isExactMatch({ id: "1", phone: "37063949836" }, "370063949836")
+    ).toBe(false);
   });
 });
 
@@ -46,6 +58,16 @@ describe("isUniqueViolation", () => {
 });
 
 describe("dedupeByPhone", () => {
+  it("keeps the original address but removes a Brazilian mobile alias", () => {
+    const result = dedupeByPhone([
+      { phone: "+5562998765432", name: "imported" },
+      { phone: "+556298765432", name: "WhatsApp name" },
+    ]);
+    expect(result.unique).toEqual([
+      { phone: "+5562998765432", name: "imported" },
+    ]);
+    expect(result.duplicates).toBe(1);
+  });
   it("keeps the first occurrence and counts in-file duplicates", () => {
     const { unique, duplicates } = dedupeByPhone([
       { phone: "+1 555-1111", name: "A" },
@@ -82,6 +104,19 @@ describe("dedupeByPhone", () => {
 });
 
 describe("findExistingContact", () => {
+  it("matches Meta's number to an imported mobile alias", async () => {
+    const { db, calls } = stubDb([{ id: "imported", phone: "+5562998765432" }]);
+    expect((await findExistingContact(db, "acct", "556298765432"))?.id).toBe(
+      "imported"
+    );
+    expect(calls[0].values).toContain("5562998765432");
+  });
+  it("matches a spreadsheet number to the inbound mobile alias", async () => {
+    const { db } = stubDb([{ id: "inbound", phone: "556298765432" }]);
+    expect((await findExistingContact(db, "acct", "+5562998765432"))?.id).toBe(
+      "inbound"
+    );
+  });
   function stubDb(rows: Array<{ id: string; phone: string }>) {
     const calls: { column: string; values: string[] }[] = [];
     const builder = {
@@ -147,7 +182,7 @@ describe("pickBestPhoneMatch", () => {
   it("maps an inbound number without trunk 0 to a contact stored with it", () => {
     const hit = pickBestPhoneMatch(
       [{ id: "stored", phone: "370063949836" }],
-      "37063949836",
+      "37063949836"
     );
     expect(hit?.id).toBe("stored");
   });
@@ -155,14 +190,14 @@ describe("pickBestPhoneMatch", () => {
   it("maps an inbound number with trunk 0 to a contact stored without it", () => {
     const hit = pickBestPhoneMatch(
       [{ id: "stored", phone: "37063949836" }],
-      "370063949836",
+      "370063949836"
     );
     expect(hit?.id).toBe("stored");
   });
 
   it("returns null for numbers that only share the last 8 digits", () => {
     expect(
-      pickBestPhoneMatch([{ id: "nyc", phone: "12125551234" }], "13125551234"),
+      pickBestPhoneMatch([{ id: "nyc", phone: "12125551234" }], "13125551234")
     ).toBeNull();
   });
 });

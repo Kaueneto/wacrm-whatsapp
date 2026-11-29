@@ -8,6 +8,19 @@ import {
 } from './broadcast-csv';
 
 describe('parseBroadcastCsv', () => {
+  it('marks Brazilian mobile aliases as duplicates even with different names', () => {
+    const result = reviewBroadcastContacts([
+      { phone: '+5562998765432', name: 'Planilha' },
+      { phone: '+556298765432', name: 'WhatsApp' },
+    ]);
+    expect(result.contacts).toEqual([
+      { phone: '+5562998765432', name: 'Planilha' },
+    ]);
+    expect(result.rows[1]).toMatchObject({
+      status: 'duplicate',
+      normalized: '+556298765432',
+    });
+  });
   it('parses phone + name into the audience shape', () => {
     const result = parseBroadcastCsv(
       `phone,name
