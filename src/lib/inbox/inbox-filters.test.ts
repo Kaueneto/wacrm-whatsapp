@@ -18,6 +18,7 @@ function conv(id: string, patch: Partial<Conversation> = {}): Conversation {
     contact_id: `c-${id}`,
     status: "open",
     unread_count: 0,
+    last_message_at: ago(1),
     created_at: ago(2000),
     updated_at: ago(1),
     ...patch,
@@ -63,6 +64,25 @@ describe("parseInboxFilter", () => {
     expect(parseInboxFilter("expiring")).toBe("expiring");
     expect(parseInboxFilter("bogus")).toBe("all");
     expect(parseInboxFilter(null)).toBe("all");
+  });
+});
+
+describe("unstarted conversations", () => {
+  it("keeps opening-only threads out of every queue filter, including after reload", () => {
+    const draft = conv("draft", { last_message_at: undefined });
+    const reloaded = JSON.parse(JSON.stringify(draft)) as Conversation;
+    for (const filter of ["all", "open", "unassigned", "unread", "waiting", "expiring", "pending", "closed"] as const) {
+      expect(applyInboxFilter([draft, reloaded], filter, NOW)).toEqual([]);
+    }
+    expect(draft.status).toBe("open");
+  });
+  it("enters the queue on the first inbound or outbound interaction and preserves older history", () => {
+    const draft = conv("draft", { last_message_at: undefined });
+    expect(applyInboxFilter([draft], "all", NOW)).toEqual([]);
+    for (const activity of [{ last_message_at: ago(1) }, { last_inbound_at: ago(1) }, { last_reply_at: ago(1) }]) {
+      expect(applyInboxFilter([{ ...draft, ...activity }], "all", NOW)).toHaveLength(1);
+    }
+    expect(applyInboxFilter([conv("history", { status: "closed" })], "closed", NOW)).toHaveLength(1);
   });
 });
 

@@ -1,5 +1,14 @@
 import type { Conversation, Contact, Tag } from "@/types";
 
+/** Opening a contact is not an interaction. Keep blank threads available
+ * through their direct link, but out of the service queue and its filters.
+ */
+export function hasConversationActivity(
+  conversation: Pick<Conversation, "last_message_at" | "last_inbound_at" | "last_reply_at">,
+): boolean {
+  return Boolean(conversation.last_message_at || conversation.last_inbound_at || conversation.last_reply_at);
+}
+
 /**
  * Conversation select that embeds the contact plus its tags, so the Inbox
  * can filter conversations by contact tag without a second round-trip.

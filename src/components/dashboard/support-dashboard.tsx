@@ -22,7 +22,7 @@ export function SupportDashboard({ accountId }: { accountId: string }) {
     const db = createClient()
     // Count only the conversations the current session can read under RLS.
     void Promise.all(statuses.map((status) => db
-      .from('conversations')
+      .from('started_conversations')
       .select('id', { count: 'exact', head: true })
       .eq('account_id', accountId)
       .eq('status', status)

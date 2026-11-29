@@ -7,6 +7,7 @@ import {
   CONVERSATION_SELECT,
   matchesContactFilters,
   normalizeConversations,
+  hasConversationActivity,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, filterByAssignee, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
@@ -115,7 +116,7 @@ export function ConversationList({
   }, []);
   const [loading, setLoading] = useState(true);
   const [queueResyncToken, setQueueResyncToken] = useState(0);
-  const hasTeamQueue = conversations.some(c => c.team_queue_enabled && !c.assigned_agent_id && c.status !== "closed");
+  const hasTeamQueue = conversations.some(c => hasConversationActivity(c) && c.team_queue_enabled && !c.assigned_agent_id && c.status !== "closed");
   // Once assigned, a queue row can leave this user's RLS scope and stop
   // delivering realtime updates. Reconcile it without requiring a page reload.
   useEffect(() => {
@@ -209,6 +210,7 @@ export function ConversationList({
   const companies = useMemo(() => {
     const set = new Set<string>();
     for (const c of conversations) {
+      if (!hasConversationActivity(c)) continue;
       const co = c.contact?.company?.trim();
       if (co) set.add(co);
     }

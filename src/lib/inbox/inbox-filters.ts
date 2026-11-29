@@ -1,4 +1,5 @@
 import type { Conversation, ConversationStatus } from "@/types";
+import { hasConversationActivity } from "./conversations";
 
 export const INBOX_FILTERS = [
   "all",
@@ -55,6 +56,9 @@ export function applyInboxFilter(
   filter: InboxFilter,
   now: number,
 ): Conversation[] {
+  if (conversations.some((conversation) => !hasConversationActivity(conversation))) {
+    conversations = conversations.filter(hasConversationActivity);
+  }
   switch (filter) {
     case "all":
       return conversations;

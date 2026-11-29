@@ -1243,6 +1243,9 @@ export function MessageThread({
             <p className="text-xs text-muted-foreground">
               {t("sendTemplateHint")}
             </p>
+            <p className="mt-2 max-w-sm px-4 text-center text-xs text-muted-foreground">
+              {t("emptyQueueHint")}
+            </p>
           </div>
         ) : (
           <div className="w-full space-y-4">
