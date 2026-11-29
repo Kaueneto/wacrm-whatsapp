@@ -16,6 +16,16 @@ A função de claim é exclusiva do serviço, usa bloqueio de linha e lease para
 
 No ambiente local, apenas `npm run dev` não inicia o worker. A interface permite salvar os parâmetros, mas a execução automática exige a migration e o processo acima.
 
+## Histórico de execuções
+
+A aba Agendamento mostra uma tabela paginada com horários, resultado, contratos no lote e motivo das falhas. A tela consulta o histórico a cada 15 segundos e ao voltar para a janela. A próxima execução exibida vem da configuração salva, não de uma edição ainda não salva.
+
+A migration `116_collection_schedule_history.sql` registra cada reserva do agendamento em `collection_schedule_executions`, na mesma transação do lease. Falhas na validação anterior à importação também ficam preservadas. Cada nova tentativa tem seu próprio registro; o último erro em `schedule_error` não substitui esse histórico. Uma tentativa sem confirmação e com lease expirado aparece como interrompida.
+
+A view `collection_sync_execution_history` reúne as tentativas agendadas com as importações já registradas em `collection_sync_runs`, sem duplicar as vinculadas. Importações antigas ou sem marcador de origem aparecem como “Origem não registrada”. As leituras respeitam RLS e o endpoint exige administrador da própria conta. Nenhum token ou lease é retornado à interface.
+
+Após aplicar a migration, reinicie o worker com a versão atual do código. A checagem `npm run worker:collections:check` verifica também o histórico e não executa importações.
+
 ## Valores calculados pelo UAU
 
 Após a conciliação SQL, cada venda com parcelas abertas é enriquecida pela API `Venda/BuscarParcelasAReceber`, com `valor_presente: false` e a mesma data de referência da SQL. A execução consulta até três vendas por vez e renova o lease entre os grupos. Não é necessário alterar as duas consultas SQL ou aplicar nova migration: os totais são armazenados em `data.calculated` no JSON da posição.

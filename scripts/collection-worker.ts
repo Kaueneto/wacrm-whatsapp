@@ -19,6 +19,14 @@ async function main() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
+  const history = await db
+    .from('collection_sync_execution_history')
+    .select('id')
+    .limit(0);
+  if (history.error)
+    throw new Error(
+      'Histórico de agendamentos indisponível. Confira a migration 116.'
+    );
   if (process.argv.includes('--check')) {
     const { error } = await db
       .from('collection_portfolio_settings')

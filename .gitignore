@@ -56,3 +56,6 @@ supabase/.temp/
 # Local report previews and generated SQL used for manual comparison
 /tmp/
 /output/
+
+# Local diagnostics and development server logs
+/.cache/

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { PortfolioValidation } from './portfolio-validation';
 import { PortfolioScope } from './portfolio-scope';
 import { PortfolioScheduleFields } from './portfolio-schedule';
+import { PortfolioSyncHistory } from './portfolio-sync-history';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   mergeQueryParameterValues,
@@ -246,21 +247,27 @@ export function PortfolioConfiguration({
   }
   return (
     <Tabs defaultValue="configuration" className="min-w-0 gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+      <div className="border-border flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-b">
         <TabsList
           aria-label="Sincronização do UAU"
           variant="line"
-          className="h-10 justify-start gap-4"
+          className="-mb-px h-auto! justify-start gap-1 p-0"
         >
-          <TabsTrigger value="configuration" className="px-3">
+          <TabsTrigger
+            value="configuration"
+            className="data-active:border-primary! data-active:text-primary! h-auto rounded-none border-0 border-b-2 border-transparent px-4 py-3 after:hidden"
+          >
             Configuração
           </TabsTrigger>
-          <TabsTrigger value="schedule" className="px-3">
+          <TabsTrigger
+            value="schedule"
+            className="data-active:border-primary! data-active:text-primary! h-auto rounded-none border-0 border-b-2 border-transparent px-4 py-3 after:hidden"
+          >
             <Clock3 className="size-4" />
             Agendamento
           </TabsTrigger>
         </TabsList>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        <div className="mb-2 ml-auto flex flex-wrap items-center justify-end gap-3">
           {running && (
             <span className="text-muted-foreground text-xs">
               Importação em andamento
@@ -349,12 +356,13 @@ export function PortfolioConfiguration({
         </details>
         <PortfolioValidation setup={setup} disabled={disabled || saving} />
       </TabsContent>
-      <TabsContent value="schedule">
+      <TabsContent value="schedule" className="space-y-4">
         <PortfolioScheduleFields
           setup={setup}
           onChange={onChange}
           disabled={disabled || saving}
         />
+        <PortfolioSyncHistory timezone={setup.timezone} />
       </TabsContent>
     </Tabs>
   );
