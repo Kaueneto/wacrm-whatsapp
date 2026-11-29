@@ -703,7 +703,11 @@
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
-      "activeText": "AI 어시스턴트가 자동으로 응답 중입니다",
+      "flowActiveText": "자동화 흐름 진행 중",
+      "aiActiveText": "AI 어시스턴트가 상담 중입니다",
+      "flowPausedTitle": "자동화 흐름이 일시 중지되었습니다",
+      "resumeFlow": "흐름 재개",
+      "activeText": "AI 자동 응답이 활성화되어 있습니다",
       "takeOver": "직접 처리",
       "resume": "AI 재개",
       "tookOver": "이 대화를 직접 처리하기 시작했습니다.",
@@ -3251,6 +3255,9 @@
     "ai": {
       "pausedRequired": "paused(불리언)는 필수입니다",
       "updateConversationFailed": "대화를 업데이트하지 못했습니다",
+      "takeoverTeamMismatch": "You are not a member of this conversation’s team. Transfer it to a team you belong to or ask an administrator to add you to the current team.",
+      "takeoverTeamRequired": "You belong to multiple teams. Select the destination team when transferring the conversation before taking over.",
+      "takeoverForbidden": "You do not have permission to take over or reassign this conversation. Contact a supervisor or administrator.",
       "loadConfigFailed": "AI 설정을 불러오지 못했습니다",
       "providerInvalid": "provider: openai, anthropic, gemini, openai_compatible",
       "baseUrlRequired": "openai_compatible에는 base_url이 필수입니다",

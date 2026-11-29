@@ -37,7 +37,10 @@ function message(wamid = 'wamid.1', at = new Date().toISOString()) {
     created_at: at,
   };
 }
-async function store(job: Record<string, unknown>, row = message()) {
+async function store(
+  job: Record<string, unknown>,
+  row: ReturnType<typeof message> & { interactive_reply_id?: string } = message()
+) {
   return (
     await db.query<{ result: Record<string, unknown> }>(
       'select store_whatsapp_inbound_event($1,$2,$3) as result',
@@ -68,7 +71,10 @@ describe('durable WhatsApp webhook inbox in PostgreSQL', () => {
       readFileSync('supabase/migrations/093_late_webhook_recovery.sql', 'utf8')
     );
     await db.exec(
-      readFileSync('supabase/migrations/105_inbound_attendance_lifecycle.sql', 'utf8')
+      readFileSync(
+        'supabase/migrations/115_inbound_attendance_legacy_queue.sql',
+        'utf8'
+      )
     );
   });
   beforeEach(async () => {
@@ -160,29 +166,56 @@ describe('durable WhatsApp webhook inbox in PostgreSQL', () => {
       ).rows
     ).toEqual([{ advanced: false }]);
   });
-  it.each(['open', 'pending'])('preserves human ownership on inbound during %s support', async (status) => {
-    await db.query(`update conversations set status=$1,assigned_agent_id=$2,
-      team_queue_enabled=true,ai_autoreply_disabled=true,ai_reply_count=3`, [status, other]);
-    await enqueue();
-    await store(await claim());
-    expect((await db.query(`select status,assigned_agent_id,team_queue_enabled,
-      ai_autoreply_disabled,ai_reply_count from conversations`)).rows).toEqual([{
-      status, assigned_agent_id: other, team_queue_enabled: true,
-      ai_autoreply_disabled: true, ai_reply_count: 3,
-    }]);
-  });
+  it.each(['open', 'pending'])(
+    'preserves human ownership on inbound during %s support',
+    async (status) => {
+      await db.query(
+        `update conversations set status=$1,assigned_agent_id=$2,
+      team_queue_enabled=true,ai_autoreply_disabled=true,ai_reply_count=3`,
+        [status, other]
+      );
+      await enqueue();
+      await store(await claim());
+      expect(
+        (
+          await db.query(`select status,assigned_agent_id,team_queue_enabled,
+      ai_autoreply_disabled,ai_reply_count from conversations`)
+        ).rows
+      ).toEqual([
+        {
+          status,
+          assigned_agent_id: other,
+          team_queue_enabled: true,
+          ai_autoreply_disabled: true,
+          ai_reply_count: 3,
+        },
+      ]);
+    }
+  );
 
   it('releases previous attendance ownership on a fresh message after closure, including follow-up replies', async () => {
-    await db.query(`update conversations set status='closed',assigned_agent_id=$1,
+    await db.query(
+      `update conversations set status='closed',assigned_agent_id=$1,
       team_queue_enabled=true,ai_autoreply_disabled=true,ai_reply_count=3,
-      ai_flow_context='{"kind":"flow"}',first_inbound_at=now()-interval '1 day'`, [other]);
+      ai_flow_context='{"kind":"flow"}',first_inbound_at=now()-interval '1 day'`,
+      [other]
+    );
     await enqueue('reopen');
-    expect(await store(await claim())).toMatchObject({ inserted: true, first_inbound: false, history_only: false });
+    expect(await store(await claim())).toMatchObject({
+      inserted: true,
+      first_inbound: false,
+      history_only: false,
+    });
     const expected = {
-      status: 'open', assigned_agent_id: null, team_queue_enabled: false,
-      ai_autoreply_disabled: false, ai_flow_context: null, ai_reply_count: 0,
+      status: 'open',
+      assigned_agent_id: null,
+      team_queue_enabled: false,
+      ai_autoreply_disabled: false,
+      ai_flow_context: null,
+      ai_reply_count: 0,
     };
-    const ownership = () => db.query(`select status,assigned_agent_id,team_queue_enabled,
+    const ownership = () =>
+      db.query(`select status,assigned_agent_id,team_queue_enabled,
       ai_autoreply_disabled,ai_flow_context,ai_reply_count from conversations`);
     expect((await ownership()).rows).toEqual([expected]);
     await enqueue('reply', 'another-partition');
@@ -190,14 +223,80 @@ describe('durable WhatsApp webhook inbox in PostgreSQL', () => {
     expect((await ownership()).rows).toEqual([expected]);
   });
 
+  it('releases stale ownership and accepts the next reply without the optional queue column', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec('alter table conversations drop column team_queue_enabled');
+      const migration = readFileSync(
+        'supabase/migrations/115_inbound_attendance_legacy_queue.sql',
+        'utf8'
+      );
+      await db.exec(migration);
+      await db.exec(migration);
+      await db.query(
+        `update conversations set status='closed',assigned_agent_id=$1,
+        ai_autoreply_disabled=true,ai_reply_count=3,ai_flow_context='{"kind":"flow"}'`,
+        [other]
+      );
+      await enqueue('legacy-reopen');
+      expect(await store(await claim())).toMatchObject({
+        inserted: true,
+        history_only: false,
+      });
+      const ownership = () =>
+        db.query(
+          'select status,assigned_agent_id,ai_autoreply_disabled,ai_flow_context,ai_reply_count from conversations'
+        );
+      const expected = [
+        {
+          status: 'open',
+          assigned_agent_id: null,
+          ai_autoreply_disabled: false,
+          ai_flow_context: null,
+          ai_reply_count: 0,
+        },
+      ];
+      expect((await ownership()).rows).toEqual(expected);
+      await enqueue('legacy-button', 'another-partition');
+      expect(
+        await store(await claim(), {
+          ...message('wamid.legacy-button'),
+          content_type: 'interactive',
+          interactive_reply_id: 'existing',
+        })
+      ).toMatchObject({ inserted: true });
+      expect((await ownership()).rows).toEqual(expected);
+    } finally {
+      await db.exec('rollback');
+    }
+  });
+
   it('does not release previous ownership for a delayed message after closure', async () => {
-    await db.query(`update conversations set status='closed',assigned_agent_id=$1,
-      ai_autoreply_disabled=true,team_queue_enabled=true`, [other]);
+    await db.query(
+      `update conversations set status='closed',assigned_agent_id=$1,
+      ai_autoreply_disabled=true,team_queue_enabled=true`,
+      [other]
+    );
     await enqueue();
-    expect(await store(await claim(), message('wamid.late', new Date(Date.now() - 3600000).toISOString())))
-      .toMatchObject({ history_only: true });
-    expect((await db.query(`select assigned_agent_id,ai_autoreply_disabled,team_queue_enabled from conversations`)).rows)
-      .toEqual([{ assigned_agent_id: other, ai_autoreply_disabled: true, team_queue_enabled: true }]);
+    expect(
+      await store(
+        await claim(),
+        message('wamid.late', new Date(Date.now() - 3600000).toISOString())
+      )
+    ).toMatchObject({ history_only: true });
+    expect(
+      (
+        await db.query(
+          `select assigned_agent_id,ai_autoreply_disabled,team_queue_enabled from conversations`
+        )
+      ).rows
+    ).toEqual([
+      {
+        assigned_agent_id: other,
+        ai_autoreply_disabled: true,
+        team_queue_enabled: true,
+      },
+    ]);
   });
 
   it('does not release a new human owner when retrying a stored receipt', async () => {
@@ -206,11 +305,28 @@ describe('durable WhatsApp webhook inbox in PostgreSQL', () => {
     const job = await claim();
     const inbound = message();
     await store(job, inbound);
-    await db.query(`update conversations set status='pending',assigned_agent_id=$1,
-      ai_autoreply_disabled=true`, [other]);
-    expect(await store(job, inbound)).toMatchObject({ inserted: false, resume: true });
-    expect((await db.query('select status,assigned_agent_id,ai_autoreply_disabled from conversations')).rows)
-      .toEqual([{ status: 'pending', assigned_agent_id: other, ai_autoreply_disabled: true }]);
+    await db.query(
+      `update conversations set status='pending',assigned_agent_id=$1,
+      ai_autoreply_disabled=true`,
+      [other]
+    );
+    expect(await store(job, inbound)).toMatchObject({
+      inserted: false,
+      resume: true,
+    });
+    expect(
+      (
+        await db.query(
+          'select status,assigned_agent_id,ai_autoreply_disabled from conversations'
+        )
+      ).rows
+    ).toEqual([
+      {
+        status: 'pending',
+        assigned_agent_id: other,
+        ai_autoreply_disabled: true,
+      },
+    ]);
   });
 
   it('stores late messages without moving the last-message summary backwards', async () => {

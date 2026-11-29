@@ -703,7 +703,11 @@
     },
     "aiBanner": {
       "pausedTitle": "El asistente de IA está en pausa aquí",
-      "activeText": "El asistente de IA está respondiendo automáticamente",
+      "flowActiveText": "Flujo automatizado en curso",
+      "aiActiveText": "Asistente de IA atendiendo",
+      "flowPausedTitle": "El flujo automatizado está pausado aquí",
+      "resumeFlow": "Reanudar flujo",
+      "activeText": "IA habilitada para responder automáticamente",
       "takeOver": "Tomar el control",
       "resume": "Reanudar IA",
       "tookOver": "Tomaste el control de este chat.",
@@ -3251,6 +3255,9 @@
     "ai": {
       "pausedRequired": "paused (booleano) es obligatorio",
       "updateConversationFailed": "Error al actualizar la conversación",
+      "takeoverTeamMismatch": "You are not a member of this conversation’s team. Transfer it to a team you belong to or ask an administrator to add you to the current team.",
+      "takeoverTeamRequired": "You belong to multiple teams. Select the destination team when transferring the conversation before taking over.",
+      "takeoverForbidden": "You do not have permission to take over or reassign this conversation. Contact a supervisor or administrator.",
       "loadConfigFailed": "Error al cargar la configuración de IA",
       "providerInvalid": "provider: openai, anthropic, gemini, openai_compatible",
       "baseUrlRequired": "base_url es obligatorio para openai_compatible",
