@@ -62,3 +62,33 @@ precisam de domínio nem de portas públicas; libere SSH apenas para a
 administração. Não desabilite o acesso por senha antes de testar a chave SSH.
 Reinício de container não resolve falhas de credenciais ou banco: acompanhe
 os logs e os registros de execução na aplicação.
+
+## Atualização automática pelo GitHub
+
+O workflow `.github/workflows/deploy-workers.yml` executa em pushes da `main`
+que alteram código ou configuração dos workers. Também permite **Run workflow**
+na aba **Actions → Deploy VPS workers**. Não é necessário escolher ou enviar
+imagens manualmente no painel da Hostinger.
+
+1. Instale Git e o script `scripts/deploy-workers.sh` na VPS como
+   `/usr/local/sbin/octa-deploy`, proprietário root e permissão 700.
+2. Gere uma chave exclusiva de deploy. Cadastre a pública em `authorized_keys`
+   com o prefixo `restrict,command="/usr/local/sbin/octa-deploy"`. Essa chave
+   só aceita `deploy <commit de 40 caracteres>`, sem shell ou redirecionamentos.
+3. Em **Settings → Secrets and variables → Actions**, configure `VPS_HOST`,
+   `VPS_SSH_KEY` (privada exclusiva) e `VPS_KNOWN_HOSTS` (chave do servidor
+   previamente conferida). Não use a chave pessoal do administrador.
+4. Publique na `main`. O Actions conecta por SSH; a VPS busca o commit no
+   repositório público e só aceita a revisão atual da `main`.
+5. A VPS constrói uma imagem identificada pelo commit, executa os quatro
+   `--check` e só depois substitui os containers. A parada respeita os períodos
+   de encerramento definidos no Compose. Se a verificação inicial falhar, o
+   script tenta restaurar as imagens anteriores.
+6. Confira a execução verde em **Actions**. Na VPS, `DEPLOYED_COMMIT` registra
+   a revisão instalada; `.env` fixa a imagem usada em comandos manuais.
+
+Os dados e `.env.workers` permanecem na VPS; o Actions não recebe as chaves do
+Supabase/Meta. O ambiente atual já tem o acesso e os secrets configurados.
+Migrations continuam sendo aplicadas separadamente antes do código que depende
+delas. Alterações no próprio comando privilegiado de deploy exigem atualização
+administrativa de `/usr/local/sbin/octa-deploy`.
