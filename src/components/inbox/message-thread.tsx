@@ -641,7 +641,7 @@ export function MessageThread({
 
   const handleSendMedia = useCallback(
     async (payload: SendMediaPayload) => {
-      if (!conversation) return;
+      if (!conversation) return false;
 
       // Documents show their filename in our own bubble (and to the
       // recipient as the Meta caption when no caption was typed); other
@@ -690,16 +690,18 @@ export function MessageThread({
           // The upload never reached the recipient — GC the orphaned
           // object rather than leaving it in the public bucket forever.
           void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
-          return;
+          return false;
         }
 
         onUpdateMessage(tempId, confirmedSendUpdate(data));
+        return true;
       } catch (err) {
         console.error("Failed to send media:", err);
         const reason = err instanceof Error ? err.message : t("networkError");
         toast.error(t("sendFailed", { reason }));
         onUpdateMessage(tempId, { status: "failed" });
         void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
+        return false;
       }
     },
     [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText],
@@ -760,17 +762,29 @@ export function MessageThread({
 
   const handleStatusChange = useCallback(
     async (status: ConversationStatus) => {
-      if (!conversation) return;
+      if (!conversation || conversation.status === status) return;
 
-      const supabase = createClient();
-      await supabase
-        .from("conversations")
-        .update({ status })
-        .eq("id", conversation.id);
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("conversations")
+          .update({ status })
+          .eq("id", conversation.id)
+          .select("id")
+          .maybeSingle();
 
-      onStatusChange(conversation.id, status);
+        if (error || !data) {
+          toast.error(t("statusChangeFailed"));
+          return;
+        }
+
+        onStatusChange(conversation.id, status);
+        toast.success(t(status === "closed" ? "attendanceClosed" : "statusChanged"));
+      } catch {
+        toast.error(t("statusChangeFailed"));
+      }
     },
-    [conversation, onStatusChange]
+    [conversation, onStatusChange, t]
   );
 
   const handleOpenTemplates = useCallback(() => {
@@ -1019,7 +1033,7 @@ export function MessageThread({
     // clipped and the hover toolbar overlaps the Tags panel. Letting the
     // root shrink lets the bubbles' break-words / max-w caps apply.
     // Issue #257.
-    <div className={cn("flex min-w-0 flex-1 flex-col", CHAT_BG_CLASSES)}>
+    <div className={cn("relative isolate flex min-h-0 min-w-0 flex-1 flex-col", CHAT_BG_CLASSES)}>
       {/* Header — solid card surface sits on top of the wallpaper so the
           name/avatar/dropdowns stay legible. */}
       <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4">
@@ -1301,6 +1315,8 @@ export function MessageThread({
           auto-reply configured. */}
       <AiThreadBanner
         conversationId={conversation.id}
+        conversationStatus={conversation.status}
+        activityAt={conversation.last_message_at}
         disabled={conversation.ai_autoreply_disabled ?? false}
         flowAiActive={!!conversation.ai_flow_context}
         handoffSummary={conversation.ai_handoff_summary}
@@ -1343,6 +1359,7 @@ export function MessageThread({
           </Button>
         </div>
       ) : <MessageComposer
+        key={conversation.id}
         conversationId={conversation.id}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}

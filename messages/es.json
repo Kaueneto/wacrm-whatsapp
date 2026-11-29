@@ -536,6 +536,9 @@
       "statusOpen": "Abierta",
       "statusPending": "Pendiente",
       "statusClosed": "Cerrada",
+      "attendanceClosed": "Atención finalizada.",
+      "statusChanged": "Estado de la atención actualizado.",
+      "statusChangeFailed": "No se pudo actualizar el estado. Inténtalo de nuevo.",
       "assign": "Asignar",
       "assigned": "Asignada",
       "unassign": "Quitar asignación",
@@ -593,6 +596,10 @@
       "microphoneDenied": "Acceso al micrófono denegado o no disponible.",
       "draftWithAI": "Redactar una respuesta con IA",
       "addCaption": "Agregar una descripción…",
+      "documentPreviewTitle": "Document preview",
+      "documentPreviewUnavailable": "Preview unavailable for this format",
+      "addMoreDocuments": "Add documents",
+      "sendDocuments": "Send {count} documents",
       "removeAttachment": "Quitar adjunto",
       "moreActions": "Más",
       "interactiveMessage": "Mensaje interactivo",
@@ -628,6 +635,10 @@
       "notDelivered": "No entregado",
       "download": "Descargar",
       "downloadFailed": "No se pudo descargar el adjunto",
+      "showPdfPreview": "Preview PDF",
+      "hidePdfPreview": "Hide preview",
+      "pdfPreviewFailed": "Could not load the preview. You can download the PDF.",
+      "pdfPages": "{count, plural, one {# page} other {# pages}}",
       "viewImage": "Ver imagen",
       "expandVideo": "Ampliar video",
       "imageAlt": "Imagen compartida"
@@ -1785,18 +1796,9 @@
           "label": "Enviar archivo",
           "blurb": "Envía una imagen, video o documento"
         },
-        "collect_messages": {
-          "label": "Collect multiple messages",
-          "blurb": "Collects text until the customer indicates they are done"
-        },
-        "collect_file": {
-          "label": "Receive PDF",
-          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
-        },
-        "send_email": {
-          "label": "Send email",
-          "blurb": "Sends a message and an optional PDF through Brevo"
-        },
+        "collect_messages": {"label":"Collect multiple messages","blurb":"Collects text until the customer indicates they are done"},
+        "collect_file": {"label":"Receive PDF","blurb":"Waits for a PDF up to 5 MB and stores its conversation reference"},
+        "send_email": {"label":"Send email","blurb":"Sends a message and an optional PDF through Brevo"},
         "collect_input": {
           "label": "Capturar respuesta",
           "blurb": "Hace una pregunta y guarda la respuesta"

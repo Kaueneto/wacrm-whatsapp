@@ -536,6 +536,9 @@
       "statusOpen": "Aberta",
       "statusPending": "Pendente",
       "statusClosed": "Fechada",
+      "attendanceClosed": "Atendimento encerrado.",
+      "statusChanged": "Status do atendimento atualizado.",
+      "statusChangeFailed": "Não foi possível atualizar o status do atendimento. Tente novamente.",
       "assign": "Atribuir",
       "assigned": "Atribuída",
       "unassign": "Remover atribuição",
@@ -593,6 +596,10 @@
       "microphoneDenied": "Acesso ao microfone negado ou indisponível.",
       "draftWithAI": "Redigir uma resposta com IA",
       "addCaption": "Adicionar uma legenda…",
+      "documentPreviewTitle": "Prévia dos documentos",
+      "documentPreviewUnavailable": "Prévia indisponível para este formato",
+      "addMoreDocuments": "Adicionar documentos",
+      "sendDocuments": "Enviar {count} documentos",
       "removeAttachment": "Remover anexo",
       "moreActions": "Mais",
       "interactiveMessage": "Mensagem interativa",
@@ -628,6 +635,10 @@
       "notDelivered": "Não entregue",
       "download": "Baixar",
       "downloadFailed": "Não foi possível baixar o anexo",
+      "showPdfPreview": "Visualizar PDF",
+      "hidePdfPreview": "Ocultar prévia",
+      "pdfPreviewFailed": "Não foi possível carregar a prévia. Você pode baixar o PDF.",
+      "pdfPages": "{count, plural, one {# página} other {# páginas}}",
       "viewImage": "Ver imagem",
       "expandVideo": "Expandir vídeo",
       "imageAlt": "Imagem compartilhada"
@@ -1785,18 +1796,9 @@
           "label": "Enviar mídia",
           "blurb": "Envia uma imagem, vídeo ou documento"
         },
-        "collect_messages": {
-          "label": "Coletar várias mensagens",
-          "blurb": "Reúne textos até o cliente indicar que terminou"
-        },
-        "collect_file": {
-          "label": "Receber arquivo PDF",
-          "blurb": "Aguarda um PDF de até 5 MB e guarda a referência na conversa"
-        },
-        "send_email": {
-          "label": "Enviar e-mail",
-          "blurb": "Envia uma mensagem e um PDF opcional pelo Brevo"
-        },
+        "collect_messages": {"label":"Coletar várias mensagens","blurb":"Reúne textos até o cliente indicar que terminou"},
+        "collect_file": {"label":"Receber arquivo PDF","blurb":"Aguarda um PDF de até 5 MB e guarda a referência na conversa"},
+        "send_email": {"label":"Enviar e-mail","blurb":"Envia uma mensagem e um PDF opcional pelo Brevo"},
         "collect_input": {
           "label": "Coletar resposta",
           "blurb": "Faz uma pergunta e salva a resposta"

@@ -536,6 +536,9 @@
       "statusOpen": "열림",
       "statusPending": "대기 중",
       "statusClosed": "닫힘",
+      "attendanceClosed": "상담이 종료되었습니다.",
+      "statusChanged": "상담 상태가 업데이트되었습니다.",
+      "statusChangeFailed": "상담 상태를 업데이트하지 못했습니다. 다시 시도해 주세요.",
       "assign": "담당자 지정",
       "assigned": "담당자 지정됨",
       "unassign": "담당자 해제",
@@ -593,6 +596,10 @@
       "microphoneDenied": "마이크 접근이 거부되었거나 사용할 수 없습니다.",
       "draftWithAI": "AI로 답장 초안 작성",
       "addCaption": "캡션 추가…",
+      "documentPreviewTitle": "Document preview",
+      "documentPreviewUnavailable": "Preview unavailable for this format",
+      "addMoreDocuments": "Add documents",
+      "sendDocuments": "Send {count} documents",
       "removeAttachment": "첨부 파일 제거",
       "moreActions": "더보기",
       "interactiveMessage": "인터랙티브 메시지",
@@ -628,6 +635,10 @@
       "notDelivered": "전송 실패",
       "download": "다운로드",
       "downloadFailed": "첨부파일을 다운로드할 수 없습니다",
+      "showPdfPreview": "Preview PDF",
+      "hidePdfPreview": "Hide preview",
+      "pdfPreviewFailed": "Could not load the preview. You can download the PDF.",
+      "pdfPages": "{count, plural, one {# page} other {# pages}}",
       "viewImage": "이미지 보기",
       "expandVideo": "동영상 확대",
       "imageAlt": "공유된 이미지"
@@ -1785,18 +1796,9 @@
           "label": "미디어 보내기",
           "blurb": "이미지, 동영상, 문서를 보냅니다"
         },
-        "collect_messages": {
-          "label": "Collect multiple messages",
-          "blurb": "Collects text until the customer indicates they are done"
-        },
-        "collect_file": {
-          "label": "Receive PDF",
-          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
-        },
-        "send_email": {
-          "label": "Send email",
-          "blurb": "Sends a message and an optional PDF through Brevo"
-        },
+        "collect_messages": {"label":"Collect multiple messages","blurb":"Collects text until the customer indicates they are done"},
+        "collect_file": {"label":"Receive PDF","blurb":"Waits for a PDF up to 5 MB and stores its conversation reference"},
+        "send_email": {"label":"Send email","blurb":"Sends a message and an optional PDF through Brevo"},
         "collect_input": {
           "label": "입력 수집",
           "blurb": "질문을 하고 응답을 저장합니다"

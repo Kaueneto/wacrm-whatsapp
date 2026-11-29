@@ -536,6 +536,9 @@
       "statusOpen": "Open",
       "statusPending": "Pending",
       "statusClosed": "Closed",
+      "attendanceClosed": "Conversation closed.",
+      "statusChanged": "Conversation status updated.",
+      "statusChangeFailed": "Could not update the conversation status. Please try again.",
       "assign": "Assign",
       "assigned": "Assigned",
       "unassign": "Unassign",
@@ -593,6 +596,10 @@
       "microphoneDenied": "Microphone access denied or unavailable.",
       "draftWithAI": "Draft a reply with AI",
       "addCaption": "Add a caption…",
+      "documentPreviewTitle": "Document preview",
+      "documentPreviewUnavailable": "Preview unavailable for this format",
+      "addMoreDocuments": "Add documents",
+      "sendDocuments": "Send {count} documents",
       "removeAttachment": "Remove attachment",
       "moreActions": "More",
       "interactiveMessage": "Interactive message",
@@ -628,6 +635,10 @@
       "notDelivered": "Not delivered",
       "download": "Download",
       "downloadFailed": "Couldn't download the attachment",
+      "showPdfPreview": "Preview PDF",
+      "hidePdfPreview": "Hide preview",
+      "pdfPreviewFailed": "Could not load the preview. You can download the PDF.",
+      "pdfPages": "{count, plural, one {# page} other {# pages}}",
       "viewImage": "View image",
       "expandVideo": "Expand video",
       "imageAlt": "Shared image"
@@ -1785,18 +1796,9 @@
           "label": "Send media",
           "blurb": "Sends an image, video, or document"
         },
-        "collect_messages": {
-          "label": "Collect multiple messages",
-          "blurb": "Collects text until the customer indicates they are done"
-        },
-        "collect_file": {
-          "label": "Receive PDF",
-          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
-        },
-        "send_email": {
-          "label": "Send email",
-          "blurb": "Sends a message and an optional PDF through Brevo"
-        },
+        "collect_messages": {"label":"Collect multiple messages","blurb":"Collects text until the customer indicates they are done"},
+        "collect_file": {"label":"Receive PDF","blurb":"Waits for a PDF up to 5 MB and stores its conversation reference"},
+        "send_email": {"label":"Send email","blurb":"Sends a message and an optional PDF through Brevo"},
         "collect_input": {
           "label": "Collect input",
           "blurb": "Asks a question, saves the reply"

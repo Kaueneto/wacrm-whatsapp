@@ -53,6 +53,8 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { DocumentAttachmentPreview, type DocumentAttachmentDraft } from './document-attachment-preview';
+import { sendDocumentBatch } from '@/lib/inbox/send-document-batch';
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -111,7 +113,7 @@ interface MessageComposerProps {
   conversationId: string;
   sessionExpired: boolean;
   onSend: (text: string, replyToId?: string) => void;
-  onSendMedia: (payload: SendMediaPayload) => void;
+  onSendMedia: (payload: SendMediaPayload) => Promise<boolean>;
   onSendInteractive: (payload: InteractiveMessagePayload, replyToId?: string) => void;
   onOpenTemplates: () => void;
   replyTo?: ReplyDraft | null;
@@ -171,6 +173,11 @@ export function MessageComposer({
   // attachment; `busy` covers the upload/transcode window.
   const [draft, setDraft] = useState<MediaDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  const [documents, setDocuments] = useState<DocumentAttachmentDraft[]>([]);
+  const [documentSending, setDocumentSending] = useState(false);
+  const documentSendRef = useRef(false);
+  const documentsMounted = useRef(true);
+  useEffect(() => { documentsMounted.current = true; return () => { documentsMounted.current = false; }; }, []);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
@@ -592,10 +599,47 @@ export function MessageComposer({
     setDraft((d) => (d ? { ...d, caption } : d));
   }, []);
 
+  const addDocuments = (files: File[]) => {
+    const valid = files.filter(file => {
+      if (file.size <= MEDIA_MAX_BYTES_BY_KIND.document) return true;
+      toast.error(t('fileTooLarge', { size: (file.size / 1024 / 1024).toFixed(1), kind: t('mediaKind.document'), max: 16 }));
+      return false;
+    });
+    setDocuments(items => [...items, ...valid.map(file => ({ id: crypto.randomUUID(), file, caption: '' }))]);
+  };
+
+  const sendDocuments = async () => {
+    if (documentSendRef.current || inputsDisabled || !documents.length) return;
+    documentSendRef.current = true;
+    setDocumentSending(true);
+    try {
+      await sendDocumentBatch(documents, async item => {
+        const { publicUrl, path } = await uploadAccountMedia(CHAT_MEDIA_BUCKET, item.file);
+        if (!documentsMounted.current) { removeStaged(path); return false; }
+        return onSendMedia({ kind: 'document', mediaUrl: publicUrl, path, filename: item.file.name, caption: item.caption.trim() || undefined, replyToId: replyTo?.id });
+      }, item => {
+        if (documentsMounted.current) setDocuments(items => items.filter(d => d.id !== item.id));
+      }, () => documentsMounted.current);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('uploadFailed'));
+    } finally {
+      documentSendRef.current = false;
+      if (documentsMounted.current) setDocumentSending(false);
+    }
+  };
+
   // ---- Render --------------------------------------------------------
 
   return (
     <div className="border-t border-border bg-card p-3">
+      {documents.length > 0 && <DocumentAttachmentPreview
+        items={documents} busy={documentSending} disabled={inputsDisabled}
+        onAdd={() => documentInputRef.current?.click()}
+        onCancel={() => setDocuments([])}
+        onRemove={id => setDocuments(items => items.filter(item => item.id !== id))}
+        onCaption={(id, caption) => setDocuments(items => items.map(item => item.id === id ? { ...item, caption } : item))}
+        onSend={() => { void sendDocuments(); }}
+      />}
       {replyTo && (
         <div className="mb-2">
           <ReplyQuote
@@ -646,10 +690,11 @@ export function MessageComposer({
       <input
         ref={documentInputRef}
         type="file"
+        multiple
         accept={PICKER_ACCEPT.document}
         className="hidden"
         onChange={(e) => {
-          handlePicked("document", e.target.files?.[0]);
+          addDocuments(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
