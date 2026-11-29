@@ -75,6 +75,13 @@ export function splitWebhookEvents(body: WebhookEnvelope) {
       const messages = Array.isArray(value.messages)
         ? (value.messages as Record<string, unknown>[])
         : [];
+      const echoes = Array.isArray(value.message_echoes)
+        ? (value.message_echoes as Record<string, unknown>[]) : [];
+      for (const echo of echoes) {
+        append('echo:' + String(echo.id), String(echo.to || echo.to_user_id || 'unknown'), {
+          ...value, message_echoes: [echo],
+        });
+      }
       const statuses = Array.isArray(value.statuses)
         ? (value.statuses as Record<string, unknown>[])
         : [];
@@ -103,7 +110,7 @@ export function splitWebhookEvents(body: WebhookEnvelope) {
           { ...rest, statuses: [status] }
         );
       }
-      if (!messages.length && !statuses.length)
+      if (!messages.length && !statuses.length && !echoes.length)
         append(canonical(value), 'other', value);
     }
   return events;

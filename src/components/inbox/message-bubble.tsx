@@ -147,7 +147,7 @@ function StatusIcon({
 }) {
   switch (status) {
     case "sending":
-      return <Clock className="h-3.5 w-3.5 text-[var(--chat-outgoing-meta)]" />;
+      return <span title="Enviando — aguardando confirmação do envio" aria-label="Enviando"><Clock className="h-3.5 w-3.5 text-[var(--chat-outgoing-meta)]" /></span>;
     case "sent":
       return <Check className="h-3.5 w-3.5 text-[var(--chat-outgoing-meta)]" />;
     case "delivered":

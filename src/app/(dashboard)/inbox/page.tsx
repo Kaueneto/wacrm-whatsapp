@@ -273,7 +273,7 @@ function InboxPageInner() {
       if (event.eventType === "UPDATE") {
         // Update message status
         setMessages((prev) =>
-          prev.map((m) => (m.id === newMsg.id ? { ...m, ...newMsg } : m))
+          applyMessageUpdate(prev, newMsg.id, newMsg)
         );
       }
     },

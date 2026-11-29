@@ -42,7 +42,7 @@ describe("applyRealtimeInsert", () => {
       msg("temp-2", { content_text: "other", status: "sending" }),
     ];
     const next = applyRealtimeInsert(prev, msg("real-1", { content_text: "hello" }));
-    expect(ids(next)).toEqual(["temp-2", "real-1"]);
+    expect(ids(next)).toEqual(["real-1", "temp-2"]);
   });
 
   it("keeps failed temp bubbles even when content matches", () => {
@@ -177,4 +177,12 @@ describe("prependOlderMessages", () => {
     const prev = [msg("a")];
     expect(prependOlderMessages(prev, [msg("a")])).toBe(prev);
   });
+});
+
+it('orders late realtime rows by message time and never regresses read receipts', () => {
+  const second = msg('second', { created_at: '2026-11-29T20:00:02Z', status: 'read' });
+  const first = msg('first', { created_at: '2026-11-29T20:00:01Z' });
+  expect(ids(applyRealtimeInsert([second], first))).toEqual(['first', 'second']);
+  expect(applyMessageUpdate([second], 'second', { status: 'sent' })[0].status).toBe('read');
+  expect(mergeFetchedPage([second], [{...second, status: 'sent'}], 'conv-1')[0].status).toBe('read');
 });

@@ -369,7 +369,10 @@ export function MessageThread({
     const supabase = createClient();
     const request = new AbortController();
 
-    (async () => {
+    let fetching = false;
+    const refresh = async () => {
+      if (fetching || request.signal.aborted) return;
+      fetching = true;
       try {
         const { data, error } = await supabase
           .from("messages")
@@ -393,11 +396,21 @@ export function MessageThread({
       } catch (error) {
         if (!request.signal.aborted) console.error("Failed to fetch messages:", error);
       } finally {
+        fetching = false;
         if (!request.signal.aborted) setLoadedConversationId(conversationId);
       }
-    })();
+    };
+    void refresh();
+    const poll = setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, 3000);
+    window.addEventListener('focus', refresh);
 
-    return () => request.abort();
+    return () => {
+      request.abort();
+      clearInterval(poll);
+      window.removeEventListener('focus', refresh);
+    };
   }, [conversationId, resyncToken]);
 
   const loadOlderMessages = useCallback(async () => {

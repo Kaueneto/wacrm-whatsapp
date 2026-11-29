@@ -29,7 +29,7 @@ import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook';
-import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync';
+import { applyMessageStatus, applyPendingMessageStatuses } from '@/lib/whatsapp/message-status-sync';
 
 import type { WebhookReceipt } from './webhook-queue';
 
@@ -143,6 +143,7 @@ interface WhatsAppWebhookEntry {
         parent_user_id?: string;
       }>;
       messages?: WhatsAppMessage[];
+      message_echoes?: BusinessAppEcho[];
       statuses?: Array<{
         id: string;
         status: string;
@@ -234,6 +235,13 @@ export async function processWebhook(
 
       const value = change.value;
 
+      if (change.field === 'smb_message_echoes') {
+        for (const [index, echo] of (value.message_echoes ?? []).entries()) {
+          await processBusinessAppEcho(echo, value.metadata?.phone_number_id, value.contacts?.[index]);
+        }
+        continue;
+      }
+
       // Handle status updates
       if (value.statuses) {
         const statusAccountId = await resolveAccountForPhoneNumber(
@@ -322,6 +330,52 @@ export async function processWebhook(
       }
     }
   }
+}
+
+type BusinessAppEcho = WhatsAppMessage & { to?: string; to_user_id?: string; to_parent_user_id?: string };
+async function processBusinessAppEcho(message: BusinessAppEcho, phoneId?: string, recipient?: WaContactPayload) {
+  if (!phoneId || !message.id) throw new Error('Incomplete business app echo');
+  const db = supabaseAdmin();
+  const { data: config, error } = await db.from('whatsapp_config').select('*')
+    .eq('phone_number_id', phoneId).single();
+  if (error || !config) throw new Error('Could not resolve business app echo account');
+  const identity = resolveInboundIdentity({ from: message.to, from_user_id: message.to_user_id,
+    from_parent_user_id: message.to_parent_user_id }, recipient);
+  if (!hasUsableIdentity(identity)) throw new Error('Business app echo recipient is invalid');
+  const contact = await findOrCreateContact(config.account_id, config.user_id, identity);
+  if (!contact) throw new Error('Could not resolve business app echo recipient');
+  const result = await findOrCreateConversation(config.account_id, config.user_id, contact.contact.id);
+  if (!result) throw new Error('Could not resolve business app echo conversation');
+  const content = await parseMessageContent(message, decrypt(config.access_token),
+    config.mirror_inbound_media !== false ? { accountId: config.account_id } : null);
+  const at = new Date(Number(message.timestamp) * 1000).toISOString();
+  if (message.type === 'reaction') return;
+  const { error: saved } = await db.from('messages').upsert({
+    conversation_id: result.conversation.id,
+    sender_type: 'agent',
+    // The phone sender is not necessarily the admin who saved the credentials.
+    sender_id: null,
+    content_type: message.type === 'sticker' ? 'image'
+      : ['text','image','video','audio','document','location','interactive'].includes(message.type) ? message.type : 'text',
+    content_text: content.contentText,
+    media_url: content.mediaUrl,
+    media_type: content.mediaType,
+    message_id: message.id,
+    status: 'sent',
+    created_at: at,
+  }, { onConflict: 'conversation_id,message_id', ignoreDuplicates: true });
+  if (saved) throw new Error('Could not persist business app echo');
+  await applyPendingMessageStatuses(db, config.account_id, message.id, true);
+  // An outgoing echo does not open a customer service window or trigger a bot.
+  const { error: updated } = await db.from('conversations').update({
+    last_message_text: content.contentText ?? `[${message.type}]`, last_message_at: at,
+  }).eq('id', result.conversation.id).or(`last_message_at.is.null,last_message_at.lte.${at}`);
+  if (updated) throw new Error('Could not update business app conversation preview');
+  const { error: paused } = await db.from('flow_runs').update({
+    status: 'paused_by_agent', ended_at: new Date().toISOString(), end_reason: 'agent_replied',
+  }).eq('account_id', config.account_id).eq('contact_id', contact.contact.id)
+    .eq('status', 'active').lte('started_at', at);
+  if (paused) throw new Error('Could not pause flow after business app reply');
 }
 
 async function handleStatusUpdate(

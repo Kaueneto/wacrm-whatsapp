@@ -22,6 +22,16 @@ function isPendingTemp(message: Message): boolean {
   return isTempMessage(message) && message.status !== "failed";
 }
 
+function ordered(messages: Message[]): Message[] {
+  return messages.slice().sort((a, b) => createdAtMs(a) - createdAtMs(b));
+}
+
+function keepAdvancedStatus(current: Message, updates: Partial<Message>): Partial<Message> {
+  const rank = { sending: 0, sent: 1, failed: 2, delivered: 3, read: 4 };
+  return updates.status && rank[current.status] > rank[updates.status]
+    ? { ...updates, status: current.status } : updates;
+}
+
 function sameOutgoingContent(temp: Message, row: Message): boolean {
   return (
     row.sender_type === "agent" &&
@@ -37,9 +47,9 @@ export function applyRealtimeInsert(prev: Message[], row: Message): Message[] {
   const tempIndex = prev.findIndex(
     (m) => isPendingTemp(m) && sameOutgoingContent(m, row),
   );
-  const withoutMatchedTemp =
-    tempIndex >= 0 ? prev.filter((_, i) => i !== tempIndex) : prev;
-  return [...withoutMatchedTemp, row];
+  return ordered(tempIndex >= 0
+    ? prev.map((m, i) => i === tempIndex ? row : m)
+    : [...prev, row]);
 }
 
 export function confirmedSendUpdate(response: unknown): Partial<Message> {
@@ -58,7 +68,7 @@ export function applyMessageUpdate(
   if (nextId && nextId !== id && prev.some((m) => m.id === nextId)) {
     return prev.filter((m) => m.id !== id);
   }
-  return prev.map((m) => (m.id === id ? { ...m, ...updates } : m));
+  return ordered(prev.map((m) => (m.id === id ? { ...m, ...keepAdvancedStatus(m, updates) } : m)));
 }
 
 function unmatchedTemps(temps: Message[], fetched: Message[]): Message[] {
@@ -102,7 +112,11 @@ export function mergeFetchedPage(
     (m) => !fetchedIds.has(m.id) && createdAtMs(m) > newestFetched,
   );
 
-  return [...olderKept, ...fetched, ...newerKept, ...unmatchedTemps(temps, fetched)];
+  const reconciled = fetched.map(row => {
+    const current = localReal.find(m => m.id === row.id);
+    return current ? { ...row, ...keepAdvancedStatus(current, { status: row.status }) } : row;
+  });
+  return ordered([...olderKept, ...reconciled, ...newerKept, ...unmatchedTemps(temps, fetched)]);
 }
 
 export function prependOlderMessages(prev: Message[], older: Message[]): Message[] {

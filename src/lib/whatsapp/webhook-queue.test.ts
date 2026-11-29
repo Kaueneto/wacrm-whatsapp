@@ -150,3 +150,14 @@ describe('webhook queue', () => {
     expect(updates[0].state).toBe('needs_review');
   });
 });
+
+it('splits Business app echoes per recipient without treating them as inbound messages', () => {
+  const echoes = [
+    {id:'a',from:'business',to:'551111111111',timestamp:'1',type:'text',text:{body:'a'}},
+    {id:'b',from:'business',to:'552222222222',timestamp:'2',type:'text',text:{body:'b'}},
+  ];
+  const events = splitWebhookEvents({entry:[{id:'waba',changes:[{field:'smb_message_echoes',value:{metadata:{phone_number_id:'sender'},message_echoes:echoes}}]}]});
+  expect(events).toHaveLength(2);
+  expect(events[0].partition).not.toBe(events[1].partition);
+  expect(events[0].payload.entry?.[0].changes[0].value.message_echoes).toEqual([echoes[0]]);
+});
