@@ -148,3 +148,70 @@ it('does not enqueue an empty audience', async () => {
   expect(db.rpc).not.toHaveBeenCalled();
   expect(findOrCreateContact).not.toHaveBeenCalled();
 });
+
+it('keeps all seven CSV recipients when created contacts are stored without a plus', async () => {
+  const { db } = setup();
+  const baseFrom = db.from.getMockImplementation()!;
+  const contacts = Array.from({ length: 7 }, (_, i) => ({
+    id: `contact-${i}`,
+    name: `Contato ${i}`,
+    phone: `${i === 0 ? '+' : ''}556299999000${i}`,
+  }));
+  vi.mocked(findOrCreateContact).mockImplementation(
+    async (_db, _account, _user, input) => ({
+      id: contacts.find(
+        (c) => c.phone.replace(/^\+/, '') === input.phone.replace(/^\+/, '')
+      )!.id,
+      created: true,
+    })
+  );
+  db.from.mockImplementation((table: string) => {
+    if (!['contacts', 'contact_custom_values'].includes(table))
+      return baseFrom(table);
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      in: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn(async (from: number) => ({
+        data: table === 'contacts' && from === 0 ? contacts : [],
+        error: null,
+      })),
+      single: vi.fn(),
+    };
+    return query;
+  });
+  const result = await enqueueDefinition(
+    db as unknown as SupabaseClient,
+    'account',
+    'user',
+    'CSV',
+    {
+      templateId: 'template',
+      audience: {
+        type: 'csv',
+        csvContacts: contacts.map((c) => ({
+          phone: `+${c.phone.replace(/^\+/, '')}`,
+          name: c.name,
+        })),
+      },
+      variables: {
+        '1': { type: 'field', value: 'name' },
+        '2': { type: 'static', value: 'teste' },
+      },
+    },
+    'campaign'
+  );
+  expect(result).toMatchObject({ total: 7, invalid: 0, duplicates: 0 });
+  expect(db.rpc).toHaveBeenCalledWith(
+    'enqueue_broadcast',
+    expect.objectContaining({
+      p_recipients: contacts.map((c) => ({
+        contact_id: c.id,
+        phone: `+${c.phone.replace(/^\+/, '')}`,
+        name: c.name,
+        params: [c.name, 'teste'],
+      })),
+    })
+  );
+});
