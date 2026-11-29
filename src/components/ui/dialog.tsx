@@ -48,11 +48,13 @@ function DialogOverlay({
 
 function DialogContent({
   className,
+  overlayClassName,
   children,
   showCloseButton = true,
   scrollOutside = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
+  overlayClassName?: string;
   showCloseButton?: boolean;
   scrollOutside?: boolean;
 }) {
@@ -89,7 +91,7 @@ function DialogContent({
   );
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       {scrollOutside ? (
         <div className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6">
           <div className="flex min-h-full items-center justify-center">

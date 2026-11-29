@@ -218,6 +218,7 @@ export function UauAttendanceDialog({
         }}
       >
         <DialogContent
+          overlayClassName="bg-black/60 supports-backdrop-filter:backdrop-blur-none"
           scrollOutside
           className="gap-3 sm:max-w-5xl"
           showCloseButton={!busy}

@@ -216,7 +216,10 @@ function ContractDetails({
         if (!open) onClose();
       }}
     >
-      <SheetContent className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-[min(1100px,94vw)]">
+      <SheetContent
+        overlayClassName="bg-black/60 supports-backdrop-filter:backdrop-blur-none"
+        className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-[min(1100px,94vw)]"
+      >
         <SheetHeader className="border-border border-b p-6 pr-12">
           <span className="mb-3 w-fit rounded-md bg-amber-500/10 px-2 py-1 text-[10px] font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-300">
             Contrato fictício · demonstração

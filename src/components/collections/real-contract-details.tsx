@@ -200,7 +200,10 @@ export function RealContractDetails({
         if (!open) onClose();
       }}
     >
-      <SheetContent className="gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-[min(1100px,94vw)]">
+      <SheetContent
+        overlayClassName="bg-black/60 supports-backdrop-filter:backdrop-blur-none"
+        className="gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-[min(1100px,94vw)]"
+      >
         <SheetHeader className="border-border shrink-0 border-b p-6 pr-12">
           <span className="text-primary mb-2 text-xs font-medium">
             Contrato real · UAU

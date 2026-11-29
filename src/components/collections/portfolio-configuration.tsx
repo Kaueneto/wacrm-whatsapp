@@ -321,7 +321,7 @@ export function PortfolioConfiguration({
           onChange={onChange}
           disabled={disabled || saving}
         />
-        <details className="border-border bg-card rounded-xl border p-4">
+        <details open className="border-border bg-card rounded-xl border p-4">
           <summary className="cursor-pointer text-sm font-semibold">
             Consultas do UAU{' '}
             <span className="text-muted-foreground ml-2 text-xs font-normal">
