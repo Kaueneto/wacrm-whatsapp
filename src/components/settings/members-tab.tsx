@@ -46,6 +46,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -671,128 +679,180 @@ export function MembersTab({
         </CardContent>
       </Card>
 
-      <Dialog
+      <Sheet
         open={!!editing}
         onOpenChange={(open) => {
           if (!open && !savingEdit) setEditing(null);
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Editar usuário</DialogTitle>
-            <DialogDescription>
+        <SheetContent
+          side="right"
+          showCloseButton={!savingEdit}
+          className="flex min-h-0 flex-col gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[960px]"
+        >
+          <SheetHeader className="border-border shrink-0 border-b px-6 py-5 pr-14">
+            <SheetTitle>Editar usuário</SheetTitle>
+            <SheetDescription>
               Atualize o nome, o perfil e as equipes de atendimento.
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {editing && (
-            <form onSubmit={handleEdit} className="space-y-4">
-              <label className="block space-y-1 text-sm">
-                <span>Nome completo</span>
-                <Input
-                  name="name"
-                  defaultValue={editing.full_name}
-                  required
-                  maxLength={120}
-                  disabled={savingEdit}
-                />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>E-mail de acesso</span>
-                <Input type="email" value={editing.email ?? ''} readOnly />
-                <span className="text-muted-foreground block text-xs">
-                  O e-mail de acesso não é alterado neste formulário.
-                </span>
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Perfil</span>
-                <select
-                  value={editRole}
-                  onChange={(event) =>
-                    setEditRole(event.target.value as AccountRole)
-                  }
-                  disabled={
-                    savingEdit ||
-                    editing.role === 'owner' ||
-                    editing.user_id === user?.id
-                  }
-                  className="border-input bg-background h-9 w-full rounded-md border px-3"
-                >
-                  {(editing.role === 'owner' || editing.role === 'viewer') && (
-                    <option value={editing.role}>{tRoles(editing.role)}</option>
-                  )}
-                  {EDITABLE_ROLES.map((role) => (
-                    <option key={role.value} value={role.value}>
-                      {tRoles(role.value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <fieldset
-                disabled={savingEdit || editRole === 'viewer'}
-                className="space-y-3"
-              >
-                <legend className="mb-1 text-sm font-medium">
-                  Departamentos e equipes
-                </legend>
-                <p className="text-muted-foreground text-xs">
-                  Marque as equipes das quais o usuário faz parte. Os
-                  departamentos são definidos pelas equipes selecionadas.
-                </p>
-                {organization?.departments.map((department) => {
-                  const teams = organization.teams.filter(
-                    (team) => team.department_id === department.id
-                  );
-                  if (!teams.length) return null;
-                  return (
-                    <div
-                      key={department.id}
-                      className="space-y-2 rounded-md border p-3"
+            <form
+              onSubmit={handleEdit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 sm:p-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.6fr)]">
+                <section className="border-border min-w-0 space-y-4 self-start rounded-xl border p-4">
+                  <h3 className="text-sm font-semibold">Dados do usuário</h3>
+                  <label className="block space-y-1 text-sm">
+                    <span>Nome completo</span>
+                    <Input
+                      name="name"
+                      defaultValue={editing.full_name}
+                      required
+                      maxLength={120}
+                      disabled={savingEdit}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>E-mail de acesso</span>
+                    <Input type="email" value={editing.email ?? ''} readOnly />
+                    <span className="text-muted-foreground block text-xs">
+                      O e-mail de acesso não é alterado neste formulário.
+                    </span>
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>Perfil</span>
+                    <select
+                      value={editRole}
+                      onChange={(event) =>
+                        setEditRole(event.target.value as AccountRole)
+                      }
+                      disabled={
+                        savingEdit ||
+                        editing.role === 'owner' ||
+                        editing.user_id === user?.id
+                      }
+                      className="border-input bg-background h-9 w-full rounded-md border px-3"
                     >
-                      <p className="text-sm font-medium">{department.name}</p>
-                      {teams.map((team) => (
-                        <label
-                          key={team.id}
-                          className="flex items-center gap-2 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={editTeamIds.includes(team.id)}
-                            onChange={(event) =>
-                              setEditTeamIds((previous) =>
-                                event.target.checked
-                                  ? [...previous, team.id]
-                                  : previous.filter((id) => id !== team.id)
-                              )
-                            }
-                          />
-                          {team.name}
-                        </label>
+                      {(editing.role === 'owner' ||
+                        editing.role === 'viewer') && (
+                        <option value={editing.role}>
+                          {tRoles(editing.role)}
+                        </option>
+                      )}
+                      {EDITABLE_ROLES.map((role) => (
+                        <option key={role.value} value={role.value}>
+                          {tRoles(role.value)}
+                        </option>
                       ))}
-                    </div>
-                  );
-                })}
-                {!organization?.teams.length && (
-                  <p className="text-muted-foreground text-sm">
-                    Nenhuma equipe cadastrada.
+                    </select>
+                  </label>
+                </section>
+                <fieldset
+                  disabled={savingEdit || editRole === 'viewer'}
+                  className="border-border min-w-0 space-y-3 self-start rounded-xl border p-4"
+                >
+                  <legend className="px-1 text-sm font-semibold">
+                    Departamentos e equipes
+                  </legend>
+                  <p className="text-muted-foreground text-xs">
+                    Marque as equipes das quais o usuário faz parte. Os
+                    departamentos são definidos pelas equipes selecionadas.
+                  </p>
+                  <div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
+                    <span className="bg-primary/10 text-primary rounded-full px-2 py-1">
+                      Equipes selecionadas: {editTeamIds.length}
+                    </span>
+                    <span className="bg-muted rounded-full px-2 py-1">
+                      Departamentos:{' '}
+                      {
+                        new Set(
+                          organization?.teams
+                            .filter((team) => editTeamIds.includes(team.id))
+                            .map((team) => team.department_id)
+                        ).size
+                      }
+                    </span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {organization?.departments.map((department) => {
+                      const teams = organization.teams.filter(
+                        (team) => team.department_id === department.id
+                      );
+                      const selectedCount = teams.filter((team) =>
+                        editTeamIds.includes(team.id)
+                      ).length;
+                      return (
+                        <div
+                          key={department.id}
+                          className={`space-y-2 rounded-lg border p-3 ${selectedCount ? 'border-primary/35 bg-primary/5' : 'border-border'}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-sm font-medium break-words">
+                              {department.name}
+                            </p>
+                            {selectedCount > 0 && (
+                              <span className="text-primary shrink-0 text-xs">
+                                {selectedCount}/{teams.length}
+                              </span>
+                            )}
+                          </div>
+                          {!teams.length && (
+                            <p className="text-muted-foreground text-xs">
+                              Nenhuma equipe cadastrada.
+                            </p>
+                          )}
+                          {teams.map((team) => (
+                            <label
+                              key={team.id}
+                              className="hover:bg-muted/60 flex cursor-pointer items-start gap-2 rounded-md px-1 py-1.5 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                className="accent-primary mt-0.5 size-4 shrink-0"
+                                checked={editTeamIds.includes(team.id)}
+                                onChange={(event) =>
+                                  setEditTeamIds((previous) =>
+                                    event.target.checked
+                                      ? [...previous, team.id]
+                                      : previous.filter((id) => id !== team.id)
+                                  )
+                                }
+                              />
+                              {team.name}
+                            </label>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {!organization?.teams.length && (
+                    <p className="text-muted-foreground text-sm">
+                      Nenhuma equipe cadastrada.
+                    </p>
+                  )}
+                </fieldset>
+                {organization?.members.some(
+                  (link) =>
+                    link.user_id === editing.user_id &&
+                    !editTeamIds.includes(link.team_id)
+                ) && (
+                  <p className="text-muted-foreground rounded-md border p-3 text-xs md:col-span-2">
+                    Ao remover uma equipe, os atendimentos desse usuário nela
+                    voltarão à fila para redistribuição.
                   </p>
                 )}
-              </fieldset>
-              {organization?.members.some(
-                (link) =>
-                  link.user_id === editing.user_id &&
-                  !editTeamIds.includes(link.team_id)
-              ) && (
-                <p className="text-muted-foreground rounded-md border p-3 text-xs">
-                  Ao remover uma equipe, os atendimentos desse usuário nela
-                  voltarão à fila para redistribuição.
-                </p>
-              )}
-              {editError && (
-                <p role="alert" className="text-destructive text-sm">
-                  {editError}
-                </p>
-              )}
-              <DialogFooter>
+                {editError && (
+                  <p
+                    role="alert"
+                    className="text-destructive text-sm md:col-span-2"
+                  >
+                    {editError}
+                  </p>
+                )}
+              </div>
+              <SheetFooter className="border-border bg-popover shrink-0 flex-row justify-end gap-2 border-t px-6 py-4">
                 <Button
                   type="button"
                   variant="outline"
@@ -804,11 +864,11 @@ export function MembersTab({
                 <Button type="submit" disabled={savingEdit}>
                   {savingEdit ? 'Salvando…' : 'Salvar alterações'}
                 </Button>
-              </DialogFooter>
+              </SheetFooter>
             </form>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Preserve access to previously issued links. */}
       {invitations.length > 0 && (
@@ -1031,7 +1091,11 @@ export function MembersTab({
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={creating} className={motion.action}>
+              <Button
+                type="submit"
+                disabled={creating}
+                className={motion.action}
+              >
                 <span className={motion.label}>
                   {creating
                     ? 'Salvando…'
