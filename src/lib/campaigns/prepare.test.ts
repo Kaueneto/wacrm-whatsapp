@@ -193,7 +193,7 @@ it('keeps all seven CSV recipients when created contacts are stored without a pl
         type: 'csv',
         csvContacts: contacts.map((c, i) => ({
           phone: `+556299999000${i}`,
-          name: c.name,
+          name: `Editado ${c.name}`,
         })),
       },
       variables: {
@@ -210,8 +210,8 @@ it('keeps all seven CSV recipients when created contacts are stored without a pl
       p_recipients: contacts.map((c, i) => ({
         contact_id: c.id,
         phone: `+556299999000${i}`,
-        name: c.name,
-        params: [c.name, 'teste'],
+        name: `Editado ${c.name}`,
+        params: [`Editado ${c.name}`, 'teste'],
       })),
     })
   );

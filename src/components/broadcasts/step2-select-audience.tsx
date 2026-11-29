@@ -1,10 +1,30 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
-import { countAudience, type AudienceConfig, type AudienceType, type CustomFieldOperator, type CustomFieldFilter } from '@/lib/broadcast-audience';
-import { campaignContactsCsvTemplate, parseBroadcastAudienceFile } from '@/lib/broadcast-csv';
+import {
+  countAudience,
+  type AudienceConfig,
+  type AudienceType,
+  type CustomFieldOperator,
+  type CustomFieldFilter,
+} from '@/lib/broadcast-audience';
+import {
+  campaignContactsCsvTemplate,
+  parseBroadcastAudienceFile,
+  reviewBroadcastContacts,
+  type BroadcastCsvContact,
+} from '@/lib/broadcast-csv';
+import { SpreadsheetAudienceReview } from './spreadsheet-audience-review';
 import { CustomField, Tag } from '@/types';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -100,15 +120,32 @@ export function Step2SelectAudience({
   // they survive stepping forward and back.
   const [pickedFileName, setPickedFileName] = useState<string | null>(null);
   const [readingFile, setReadingFile] = useState(false);
+  const [reviewRows, setReviewRows] = useState<BroadcastCsvContact[] | null>(
+    null
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importRequest = useRef(0);
 
   const csvCount = audience.csvContacts?.length ?? 0;
   // Only meaningful while the rows it produced are still in play —
   // picking another audience type wipes `csvContacts`.
-  const importedFileName = csvCount > 0 ? pickedFileName : null;
+  const importedFileName =
+    reviewRows !== null || csvCount > 0 ? pickedFileName : null;
 
-  useEffect(() => () => { importRequest.current++; }, []);
+  function updateReview(rows: BroadcastCsvContact[]) {
+    setReviewRows(rows);
+    const { contacts } = reviewBroadcastContacts(rows);
+    onUpdate((current) =>
+      current.type === 'csv' ? { ...current, csvContacts: contacts } : current
+    );
+  }
+
+  useEffect(
+    () => () => {
+      importRequest.current++;
+    },
+    []
+  );
 
   // Tags are used both by the primary "Filter by Tags" audience type
   // AND by the exclude-list below — so always load once on mount.
@@ -183,11 +220,17 @@ export function Step2SelectAudience({
     e.target.value = '';
     setReadingFile(true);
     setPickedFileName(null);
+    setReviewRows(null);
     onUpdate((current) => ({ ...current, csvContacts: undefined }));
 
-    const result = await parseBroadcastAudienceFile(selected);
+    const result = await parseBroadcastAudienceFile(selected, true);
     if (request !== importRequest.current) return;
     setReadingFile(false);
+
+    if ('rows' in result && result.rows) {
+      setPickedFileName(selected.name);
+      updateReview(result.rows);
+    }
 
     if (!result.ok) {
       const errors = {
@@ -207,14 +250,17 @@ export function Step2SelectAudience({
     }
 
     setPickedFileName(selected.name);
-    onUpdate((current) => current.type === 'csv'
-      ? { ...current, csvContacts: result.contacts }
-      : current);
+    onUpdate((current) =>
+      current.type === 'csv'
+        ? { ...current, csvContacts: result.contacts }
+        : current
+    );
   }
 
   function removeImportedFile() {
     importRequest.current++;
     setPickedFileName(null);
+    setReviewRows(null);
     setReadingFile(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     onUpdate((current) => ({ ...current, csvContacts: undefined }));
@@ -327,6 +373,7 @@ export function Step2SelectAudience({
                     importRequest.current++;
                     setReadingFile(false);
                     setPickedFileName(null);
+                    setReviewRows(null);
                   }
                   onUpdate({
                     ...audience,
@@ -480,10 +527,12 @@ export function Step2SelectAudience({
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<a
-                href={`data:text/csv;charset=utf-8,${encodeURIComponent(campaignContactsCsvTemplate(locale))}`}
-                download="campaign-contacts.csv"
-              />}
+              render={
+                <a
+                  href={`data:text/csv;charset=utf-8,${encodeURIComponent(campaignContactsCsvTemplate(locale))}`}
+                  download="campaign-contacts.csv"
+                />
+              }
             >
               <Download aria-hidden />
               {t('selectAudience.downloadCsv')}
@@ -492,7 +541,12 @@ export function Step2SelectAudience({
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<a href="/templates/campaign-contacts.xlsx" download="campaign-contacts.xlsx" />}
+              render={
+                <a
+                  href="/templates/campaign-contacts.xlsx"
+                  download="campaign-contacts.xlsx"
+                />
+              }
             >
               <Download aria-hidden />
               {t('selectAudience.downloadXlsx')}
@@ -508,7 +562,10 @@ export function Step2SelectAudience({
           >
             <div className="bg-muted text-muted-foreground group-hover:text-foreground flex h-10 w-10 items-center justify-center rounded-lg">
               {readingFile ? (
-                <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden />
+                <Loader2
+                  className="h-5 w-5 motion-safe:animate-spin"
+                  aria-hidden
+                />
               ) : importedFileName ? (
                 <FileText className="h-5 w-5" />
               ) : (
@@ -516,7 +573,9 @@ export function Step2SelectAudience({
               )}
             </div>
             <p className="text-foreground text-sm">
-              {readingFile ? t('selectAudience.readingFile') : importedFileName ?? t('selectAudience.uploadCsv')}
+              {readingFile
+                ? t('selectAudience.readingFile')
+                : (importedFileName ?? t('selectAudience.uploadCsv'))}
             </p>
             {csvCount > 0 && (
               <p className="text-primary text-xs">
@@ -525,8 +584,13 @@ export function Step2SelectAudience({
             )}
           </button>
 
-          {(readingFile || csvCount > 0) && (
-            <Button type="button" variant="outline" size="sm" onClick={removeImportedFile}>
+          {(readingFile || reviewRows !== null || csvCount > 0) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={removeImportedFile}
+            >
               <X aria-hidden />
               {t('selectAudience.removeFile')}
             </Button>
@@ -551,7 +615,12 @@ export function Step2SelectAudience({
         <p className="text-foreground mb-2 text-sm font-medium">
           {t('selectAudience.audienceSummary')}
         </p>
-        {loadingCount ? (
+        {audience.type === 'csv' ? (
+          <SpreadsheetAudienceReview
+            rows={reviewRows ?? audience.csvContacts ?? []}
+            onChange={updateReview}
+          />
+        ) : loadingCount ? (
           <div className="flex items-center gap-2">
             <Loader2 className="text-primary h-4 w-4 animate-spin" />
             <span className="text-muted-foreground text-xs">

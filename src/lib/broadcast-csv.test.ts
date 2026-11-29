@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { campaignContactsCsvTemplate, parseBroadcastAudienceFile, parseBroadcastCsv } from './broadcast-csv';
+import {
+  campaignContactsCsvTemplate,
+  parseBroadcastAudienceFile,
+  parseBroadcastCsv,
+  reviewBroadcastContacts,
+} from './broadcast-csv';
 
 describe('parseBroadcastCsv', () => {
   it('parses phone + name into the audience shape', () => {
@@ -69,7 +74,7 @@ describe('parseBroadcastCsv', () => {
       ok: true,
       duplicates: 1,
       invalid: 0,
-      contacts: [{ phone: '+1 (555) 123-0000', name: 'Ada' }],
+      contacts: [{ phone: '+15551230000', name: 'Ada' }],
     });
   });
 
@@ -93,11 +98,13 @@ describe('parseBroadcastCsv', () => {
   });
 
   it('adds + to complete Brazilian numbers and deduplicates mixed formats', () => {
-    expect(parseBroadcastCsv(`phone,name
+    expect(
+      parseBroadcastCsv(`phone,name
 55 (62) 98558-2600,Ana
 +5562985582600,Repeated
 556232221234,Bruno
-55985582600,Local Brazilian number with area code 55`)).toEqual({
+55985582600,Local Brazilian number with area code 55`)
+    ).toEqual({
       ok: true,
       duplicates: 1,
       invalid: 1,
@@ -154,9 +161,14 @@ describe('campaign contacts files', () => {
   it('imports a populated Portuguese CSV template and preserves the contact name', async () => {
     const template = campaignContactsCsvTemplate('pt-BR');
     expect(template).toContain('phone;name');
-    const filled = template.replace('+55 (DDD) XXXXX-XXXX;Alex Silva', '+5562999990123;"Ana, Nunes"');
+    const filled = template.replace(
+      '+55 (DDD) XXXXX-XXXX;Alex Silva',
+      '+5562999990123;"Ana, Nunes"'
+    );
 
-    await expect(parseBroadcastAudienceFile(new File([filled], 'contatos.CSV'))).resolves.toEqual({
+    await expect(
+      parseBroadcastAudienceFile(new File([filled], 'contatos.CSV'))
+    ).resolves.toEqual({
       ok: true,
       contacts: [{ phone: '+5562999990123', name: 'Ana, Nunes' }],
       duplicates: 0,
@@ -167,13 +179,82 @@ describe('campaign contacts files', () => {
   it('reads the downloadable Excel template without importing its placeholder as a recipient', async () => {
     const template = readFileSync('public/templates/campaign-contacts.xlsx');
     const file = new File([new Uint8Array(template)], 'contatos.xlsx');
-    await expect(parseBroadcastAudienceFile(file)).resolves.toEqual({ ok: false, error: 'no_valid_rows' });
+    await expect(parseBroadcastAudienceFile(file)).resolves.toEqual({
+      ok: false,
+      error: 'no_valid_rows',
+    });
   });
 
   it('reports damaged workbooks and unsupported formats', async () => {
-    await expect(parseBroadcastAudienceFile(new File(['broken'], 'contatos.xlsx')))
-      .resolves.toEqual({ ok: false, error: 'unreadable_file' });
-    await expect(parseBroadcastAudienceFile(new File(['irrelevant'], 'contatos.xls')))
-      .resolves.toEqual({ ok: false, error: 'unsupported_format' });
+    await expect(
+      parseBroadcastAudienceFile(new File(['broken'], 'contatos.xlsx'))
+    ).resolves.toEqual({ ok: false, error: 'unreadable_file' });
+    await expect(
+      parseBroadcastAudienceFile(new File(['irrelevant'], 'contatos.xls'))
+    ).resolves.toEqual({ ok: false, error: 'unsupported_format' });
+  });
+});
+
+describe('spreadsheet audience review', () => {
+  it('retains rejected and duplicate rows with raw values and canonical valid phones', () => {
+    const review = reviewBroadcastContacts([
+      { phone: '55 (62) 99999-0001', name: 'Ana' },
+      { phone: '+5562999990001', name: 'Duplicada' },
+      { phone: '62999990002', name: 'Sem país' },
+      { phone: '+5562123', name: 'Incompleto' },
+      { phone: '+1 (415) 555-1212', name: 'Exterior' },
+      { phone: '', name: 'Sem telefone' },
+    ]);
+    expect(review.rows).toHaveLength(6);
+    expect(review.contacts).toEqual([
+      { phone: '+5562999990001', name: 'Ana' },
+      { phone: '+14155551212', name: 'Exterior' },
+    ]);
+    expect(review.invalid).toBe(3);
+    expect(review.duplicates).toBe(1);
+    expect(review.rows[1].reason).toContain('linha 2');
+    expect(review.rows[2]).toMatchObject({
+      phone: '62999990002',
+      status: 'invalid',
+      normalized: null,
+    });
+    expect(review.rows[3].reason).toContain('brasileiro');
+  });
+  it('lets an all-invalid import be repaired, and recalculates duplicates after an edit', () => {
+    const parsed = parseBroadcastCsv('phone;name\n62999990001;Ana\n;Bia', true);
+    expect(parsed).toMatchObject({
+      ok: false,
+      error: 'no_valid_rows',
+      rows: [
+        { phone: '62999990001', name: 'Ana' },
+        { phone: '', name: 'Bia' },
+      ],
+    });
+    const fixed = reviewBroadcastContacts([
+      { phone: '+5562999990001', name: 'Ana' },
+      { phone: '+5562999990001', name: 'Bia' },
+    ]);
+    expect(fixed.contacts).toHaveLength(1);
+    const edited = reviewBroadcastContacts(
+      fixed.rows.map((r, i) => ({
+        ...r,
+        phone: i === 1 ? '+5562999990002' : r.phone,
+      }))
+    );
+    expect(edited.contacts).toHaveLength(2);
+    expect(edited.duplicates).toBe(0);
+  });
+  it('keeps all 500 records for paginated review rather than truncating the audience', async () => {
+    const lines = Array.from(
+      { length: 500 },
+      (_, i) => '55629' + String(99000000 + i) + ';Contato ' + i
+    );
+    const file = new File(['phone;name\n' + lines.join('\n')], '500.csv');
+    const parsed = await parseBroadcastAudienceFile(file, true);
+    expect(parsed).toMatchObject({ ok: true, invalid: 0, duplicates: 0 });
+    if (!parsed.ok) throw new Error('Unexpected import failure');
+    expect(parsed.rows).toHaveLength(500);
+    expect(parsed.contacts).toHaveLength(500);
+    expect(parsed.rows?.[499].name).toBe('Contato 499');
   });
 });

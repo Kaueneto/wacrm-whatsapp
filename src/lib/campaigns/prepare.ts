@@ -264,6 +264,7 @@ async function prepareCrmRecipients(
   let contacts: Contact[];
   if (audience.type === 'csv') {
     const ids: string[] = [];
+    const importedNames = new Map<string, string>();
     for (const row of audience.csvContacts ?? []) {
       if (!parseInternationalPhone(row.phone))
         throw new Error('CSV contém telefone inválido. Use +DDI e DDD.');
@@ -272,6 +273,8 @@ async function prepareCrmRecipients(
         name: row.name,
       });
       ids.push(result.id);
+      if (row.name?.trim() && !importedNames.has(result.id))
+        importedNames.set(result.id, row.name.trim());
     }
     contacts = await fetchAllInChunks<Contact, string>(
       [...new Set(ids)],
@@ -283,6 +286,12 @@ async function prepareCrmRecipients(
           .in('id', slice)
           .order('id')
           .range(from, to)
+    );
+    // Spreadsheet edits personalize this execution without renaming CRM contacts.
+    contacts = contacts.map((contact) =>
+      importedNames.has(contact.id)
+        ? { ...contact, name: importedNames.get(contact.id)! }
+        : contact
     );
   } else {
     contacts = await fetchAllPages<Contact>((from, to) =>
