@@ -124,6 +124,24 @@ e necessariamente um marcador de ultima alteracao tecnica.
 
 ## Conferencia de vendas e distratos (consulta 125)
 
+### Status das parcelas em contas a receber
+
+`ContasReceber.Status_prc` e `Recebidas.Status_Rec` sao campos distintos.
+A exportacao da tela UAU da venda 1/PSG01/1449, comparada ao SQL em 30/11/2026,
+validou 166 parcelas por empresa, obra, venda, tipo, numero e numero geral,
+sem divergencias de status, vencimento ou principal: 157 com `0 - Normal` e
+9 com `1 - Em recebimento`. Esses dois codigos sao reconhecidos pela integracao.
+O estado 1 representa processo de recebimento, sem comprovar pagamento
+concluido. Saldo e atraso continuam seguindo parcelas abertas e vencimentos;
+a conciliacao de pagamento continua exigindo os recebimentos correspondentes.
+Outros codigos ou status ausente mantem o contrato em conferencia. Os detalhes
+mostram campo, codigo e parcelas envolvidas. A classificacao das posicoes ja
+importadas e atualizada pela proxima sincronizacao completa, sem reescrever
+o historico ou presumir quitacao a partir do status da parcela.
+Comparar recebimentos sempre por empresa, obra, venda, tipo, parcela e numero
+geral. Na venda 1/PSG01/1449, os recebimentos apresentados chegam a P 50/62;
+as parcelas P 51/63 a P 59/71 nao aparecem naquele resultado de recebidas.
+
 A consulta 125 confirmou as colunas DataCancel_Ven/DataCancel_VRec e
 VendaDistrato.StatusAprov_vdd, DataCad_vdd e DataAprov_vdd. O CASE fornecido rotula
 0 como nao aprovado e 1 como aprovado; confirmar com registros reais na instalacao.

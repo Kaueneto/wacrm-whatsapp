@@ -32,6 +32,10 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ContractJourney } from './contract-journey';
 import { installmentIdentity } from '@/lib/collections/installments';
+import {
+  installmentReviewReason,
+  knownInstallmentStatus,
+} from '@/lib/collections/installment-review';
 import type { PortfolioSetup } from '@/lib/collections/setup';
 import { cn } from '@/lib/utils';
 import {
@@ -135,7 +139,7 @@ export function RealContractDetails({
   }, [cache, cacheKey, contract.key]);
   const financial = contractFinancialView(details, finance);
   const amount = (value: number | null | undefined) =>
-    value == null ? '—' : money(value);
+    value == null ? '-' : money(value);
   const visiblePositions = financial.positions.filter(
     (p) =>
       installmentFilter === 'all' ||
@@ -276,7 +280,7 @@ export function RealContractDetails({
                     danger && 'text-red-700 dark:text-red-300'
                   )}
                 >
-                  {financeLoading && value === '—' ? 'Consultando…' : value}
+                  {financeLoading && value === '-' ? 'Consultando…' : value}
                 </p>
               </div>
             ))}
@@ -298,7 +302,7 @@ export function RealContractDetails({
             </span>
             <span>
               Próximo vencimento:{' '}
-              {financial.nextDue?.split('-').reverse().join('/') ?? '—'}
+              {financial.nextDue?.split('-').reverse().join('/') ?? '-'}
             </span>
             <span>Total a vencer: {amount(financial.futureAdjusted)}</span>
             <span className="flex items-center gap-1.5">
@@ -375,8 +379,8 @@ export function RealContractDetails({
                     variant="ghost"
                     size="icon-sm"
                     disabled
-                    title="Enviar e-mail — em breve"
-                    aria-label="Enviar e-mail — em breve"
+                    title="Enviar e-mail - em breve"
+                    aria-label="Enviar e-mail - em breve"
                     className="size-8 shrink-0 text-amber-700 disabled:opacity-70 dark:text-amber-400"
                   >
                     <Mail className="size-4" />
@@ -387,7 +391,7 @@ export function RealContractDetails({
             {otherContacts.length > 0 && (
               <details className="border-border mt-2 border-t pt-2">
                 <summary className="text-muted-foreground cursor-pointer text-[11px]">
-                  Vínculos do CRM — conferir ({otherContacts.length})
+                  Vínculos do CRM - conferir ({otherContacts.length})
                 </summary>
                 <p className="text-muted-foreground mt-1 text-[10px]">
                   Vinculados ao cadastro no CRM; estes telefones não foram
@@ -410,6 +414,14 @@ export function RealContractDetails({
             )}
           </section>
           <ContractJourney contract={details ?? contract} setup={setup} />
+          {details?.state === 'review' &&
+            details.reason ===
+              'Situação do contrato ou das parcelas precisa de conferência.' &&
+            installmentReviewReason(details.positions) && (
+              <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                {installmentReviewReason(details.positions)}
+              </p>
+            )}
           <Tabs defaultValue="installments" className="gap-4">
             <TabsList
               variant="line"
@@ -532,9 +544,9 @@ export function RealContractDetails({
                           >
                             <td className="px-3 py-2 whitespace-nowrap">
                               <span className="font-mono font-medium">
-                                {identity.typeCode || '—'}
+                                {identity.typeCode || '-'}
                               </span>
-                              <span className="text-muted-foreground"> — </span>
+                              <span className="text-muted-foreground"> - </span>
                               {identity.typeName ??
                                 (descriptionLoading
                                   ? 'Carregando…'
@@ -562,7 +574,7 @@ export function RealContractDetails({
                             </td>
                             <td className="text-muted-foreground px-3 py-2 whitespace-nowrap tabular-nums">
                               {p.extension?.split('-').reverse().join('/') ??
-                                '—'}
+                                '-'}
                             </td>
                             <td className="px-3 py-2">
                               <span
@@ -574,12 +586,18 @@ export function RealContractDetails({
                                 )}
                               >
                                 {dueLabel}
-                                {p.status !== 0 && (
+                                {p.status === 1 && (
+                                  <span title="Em recebimento no UAU: parcela em processo de recebimento. Não comprova pagamento concluído; os valores e o vencimento continuam sendo exibidos.">
+                                    {' '}
+                                    · Em recebimento
+                                  </span>
+                                )}
+                                {!knownInstallmentStatus(p.status) && (
                                   <span
                                     title={
-                                      'Status UAU: ' +
+                                      'ContasReceber.Status_prc = ' +
                                       (p.status ?? 'não informado') +
-                                      ' · conferir'
+                                      '. Status não reconhecido pela integração. Status válidos: 0 = Normal; 1 = Em recebimento. Este código não comprova recebimento nem atraso.'
                                     }
                                   >
                                     <CircleAlert className="size-3 text-amber-600" />
@@ -622,7 +640,7 @@ export function RealContractDetails({
                               </td>
                             ))}
                             <td className="text-muted-foreground px-3 py-2 whitespace-nowrap">
-                              {p.financial?.adjustmentIndex ?? '—'}
+                              {p.financial?.adjustmentIndex ?? '-'}
                             </td>
                           </tr>
                         );
@@ -638,7 +656,7 @@ export function RealContractDetails({
               )}
               <p className="text-muted-foreground mt-3 text-xs">
                 O total com encargos é o valor calculado pelo UAU; os
-                componentes não devem ser somados novamente. “—” indica dado não
+                componentes não devem ser somados novamente. “-” indica dado não
                 informado. Parcela/geral corresponde à numeração do UAU, não ao
                 total de parcelas. Vencidas em vermelho, conforme vencimento
                 original e saldo positivo na data de referência. A prorrogação é

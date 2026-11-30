@@ -1,5 +1,9 @@
 import { validatePortfolioRows } from './query-validation';
 import {
+  installmentReviewReason,
+  knownInstallmentStatus,
+} from './installment-review';
+import {
   isExcludedProject,
   stagesForProject,
   stageForDelay,
@@ -176,11 +180,27 @@ export function snapshotFromUau(
     !base.contractFound ||
     Number(field(row, 'QuantidadeClientesNasFontes')) !== 1 ||
     field(row, 'CodCliente') == null ||
-    positions.some((p) => p.status !== 0) ||
+    positions.some((p) => !knownInstallmentStatus(p.status)) ||
     receipts.some((p) => ![0, 1].includes(p.status))
   ) {
     state = 'review';
-    reason = 'Situação do contrato ou das parcelas precisa de conferência.';
+    const reasons: string[] = [];
+    if (!base.contractFound)
+      reasons.push('Contrato não localizado nas fontes consultadas.');
+    if (
+      Number(field(row, 'QuantidadeClientesNasFontes')) !== 1 ||
+      field(row, 'CodCliente') == null
+    )
+      reasons.push(
+        'Não foi possível identificar um único cliente para o contrato.'
+      );
+    const installmentReason = installmentReviewReason(positions);
+    if (installmentReason) reasons.push(installmentReason);
+    if (receipts.some((p) => ![0, 1].includes(p.status)))
+      reasons.push(
+        'Recebimento com Status_Rec diferente de 0 e 1; significado não validado pela integração.'
+      );
+    reason = reasons.join(' ');
   } else if (overdue.length) state = 'overdue';
   else if (paid) state = 'paid';
   else if (

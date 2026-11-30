@@ -60,6 +60,58 @@ function row(
   };
 }
 describe('real portfolio reconciliation', () => {
+  it('recognizes a future installment in receipt without inferring payment or overdue', () => {
+    const snapshot = snapshotFromUau(
+      row(
+        [{ ...position(499, '2026-12-30', 51, 63), StatusParcelaUAU: 1 }],
+        [{ ...receipt(499), NumeroParcela: 50, NumeroGeralParcela: 62 }]
+      ),
+      setup
+    );
+    expect(snapshot).toMatchObject({
+      state: 'current',
+      overdueCents: 0,
+      delay: 0,
+      openCents: 49900,
+    });
+    expect(snapshot.reason).toBeNull();
+    expect(snapshot.positions[0].status).toBe(1);
+  });
+  it('keeps unpaid overdue principal when a valid receipt process is pending', () => {
+    const snapshot = snapshotFromUau(
+      row([{ ...position(499), StatusParcelaUAU: 1 }]),
+      setup
+    );
+    expect(snapshot).toMatchObject({
+      state: 'overdue',
+      overdueCents: 49900,
+      openCents: 49900,
+      delay: 9,
+      reason: null,
+    });
+  });
+  it('continues reviewing unknown installment codes', () => {
+    const snapshot = snapshotFromUau(
+      row([{ ...position(499), StatusParcelaUAU: 2 }]),
+      setup
+    );
+    expect(snapshot.state).toBe('review');
+    expect(snapshot.reason).toContain('ContasReceber.Status_prc = 2');
+  });
+  it('explains an unavailable installment status and preserves other review causes', () => {
+    const snapshot = snapshotFromUau(
+      row(
+        [{ ...position(499), StatusParcelaUAU: null }],
+        [{ ...receipt(499), StatusRecebimentoUAU: 2 }],
+        { QuantidadeClientesNasFontes: 2, CodCliente: null }
+      ),
+      setup
+    );
+    expect(snapshot.state).toBe('review');
+    expect(snapshot.reason).toContain('não informado');
+    expect(snapshot.reason).toContain('único cliente');
+    expect(snapshot.reason).toContain('Status_Rec');
+  });
   it('preserves the readable type and installment numbers returned by UAU', () => {
     const snapshot = snapshotFromUau(
       row([{ ...position(660), DescricaoTipoParcela: 'Entrada' }]),
