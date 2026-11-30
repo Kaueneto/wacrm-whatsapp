@@ -89,7 +89,7 @@
  * --sidebar-ring) live in the ACCENT blocks. They set disjoint
  * variables, so cascade order between them doesn't matter.
  *
- * `:root` carries the dark-mode + violet defaults so a visitor
+ * `:root` carries the dark-mode + emerald defaults so a visitor
  * renders correctly before JS runs; the boot script in
  * layout.tsx replays the saved mode + accent before first paint.
  *
@@ -188,7 +188,6 @@ html[data-mode='light'] {
 
 /* ---- ACCENT: primary color ---- */
 
-:root,
 html[data-theme='violet'] {
   --primary: oklch(0.526 0.247 293);
   --primary-foreground: oklch(0.985 0 0);
@@ -202,6 +201,7 @@ html[data-theme='violet'] {
   --sidebar-ring: oklch(0.526 0.247 293);
 }
 
+:root,
 html[data-theme='emerald'] {
   --primary: oklch(0.62 0.16 162);
   --primary-foreground: oklch(0.16 0.02 162);
@@ -260,12 +260,12 @@ html[data-theme='rose'] {
 
 /* Chat colors are independent of button fills. Metadata stays opaque so
  * small timestamps and delivery indicators retain contrast in both modes. */
-:root,
 html[data-theme='violet'] {
   --chat-outgoing: #44316a;
   --chat-outgoing-foreground: #f5f0ff;
   --chat-outgoing-meta: #e0d4f5;
 }
+:root,
 html[data-theme='emerald'] {
   --chat-outgoing: #164c3c;
   --chat-outgoing-foreground: #eafff5;
@@ -292,11 +292,16 @@ html[data-mode='dark'] {
   --chat-outgoing-failed: #fda4af;
 }
 html[data-mode='light'] {
+  --chat-outgoing: #ddf4e8;
+  --chat-outgoing-foreground: #123d2c;
+  --chat-outgoing-meta: #37644f;
+  --chat-outgoing-read: #075985;
+  --chat-outgoing-failed: #b91c1c;
+}
+html[data-mode='light'][data-theme='violet'] {
   --chat-outgoing: #ede9fe;
   --chat-outgoing-foreground: #2e1065;
   --chat-outgoing-meta: #59437a;
-  --chat-outgoing-read: #075985;
-  --chat-outgoing-failed: #b91c1c;
 }
 html[data-mode='light'][data-theme='emerald'] {
   --chat-outgoing: #ddf4e8;
