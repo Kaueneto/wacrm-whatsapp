@@ -24,6 +24,7 @@ export interface ProjectAnalysis {
   project: string;
   contracts: number;
   overdueContracts: number;
+  currentContracts?: number;
   overdueCents: number;
   openCents: number;
   review: number;
@@ -31,6 +32,15 @@ export interface ProjectAnalysis {
   lateCents: number;
   maxDelay: number;
   share: number;
+}
+
+export function portfolioFinancialState(row: PortfolioCard): FinancialState {
+  return (
+    row.snapshot?.state ??
+    (['contact', 'negotiation', 'promise', 'legal'].includes(row.operation)
+      ? 'overdue'
+      : (row.operation as FinancialState))
+  );
 }
 
 /** One contract per imported snapshot; uncertain/blocked debt stays out of operational overdue totals. */
@@ -57,11 +67,7 @@ export function portfolioAnalytics(rows: PortfolioCard[]) {
     openCents = 0,
     reviewCents = 0;
   for (const row of rows) {
-    const state: FinancialState =
-      row.snapshot?.state ??
-      (['contact', 'negotiation', 'promise', 'legal'].includes(row.operation)
-        ? 'overdue'
-        : (row.operation as FinancialState));
+    const state = portfolioFinancialState(row);
     if (state === 'excluded') continue;
     const principal = usesCalculated
       ? row.snapshot!.calculated!.overduePrincipalCents
@@ -81,6 +87,7 @@ export function portfolioAnalytics(rows: PortfolioCard[]) {
       project: row.project,
       contracts: 0,
       overdueContracts: 0,
+      currentContracts: 0,
       overdueCents: 0,
       openCents: 0,
       review: 0,
@@ -90,6 +97,8 @@ export function portfolioAnalytics(rows: PortfolioCard[]) {
       share: 0,
     };
     project.contracts++;
+    if (state === 'current')
+      project.currentContracts = (project.currentContracts ?? 0) + 1;
     project.openCents += open;
     if (state === 'review') {
       project.review++;

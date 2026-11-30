@@ -17,6 +17,7 @@ import { PortfolioRules } from './portfolio-rules';
 import { UauSearchChoice, useUauProjectCatalog } from './uau-project-picker';
 import { RealContractDetails } from './real-contract-details';
 import { PortfolioAnalytics } from './portfolio-analytics';
+import { PortfolioTree } from './portfolio-tree';
 import { createContractDetailsCache } from '@/lib/collections/client-details-cache';
 import { calculatedPortfolioTotals } from '@/lib/collections/calculated-finance';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -481,9 +482,9 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
       for (const sibling of siblings) sibling.element.inert = sibling.inert;
     };
   }, [expanded]);
-  const [portfolioView, setPortfolioView] = useState<'board' | 'analytics'>(
-    'board'
-  );
+  const [portfolioView, setPortfolioView] = useState<
+    'board' | 'analytics' | 'tree'
+  >('board');
   const [columnLimit, setColumnLimit] = useState<Record<string, number>>({});
   const [listPage, setListPage] = useState(0);
   const [search, setSearch] = useState('');
@@ -655,10 +656,15 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
   const settingsSaved = ready && savedSignature === JSON.stringify(setup);
   const rows = (demo ? portfolioExamples : actualCards).filter(
     (contract) =>
-      (company === 'all' || contract.company === company) &&
-      (projectFilter === 'all' ||
+      (portfolioView === 'tree' ||
+        company === 'all' ||
+        contract.company === company) &&
+      (portfolioView === 'tree' ||
+        projectFilter === 'all' ||
         contract.company + '|' + contract.work === projectFilter) &&
-      (operation === 'all' || contract.operation === operation) &&
+      (portfolioView === 'tree' ||
+        operation === 'all' ||
+        contract.operation === operation) &&
       (!contract.snapshot || contract.snapshot.state !== 'excluded') &&
       !isExcludedProject(visibleSetup, contract.company, contract.work) &&
       (contract.snapshot ||
@@ -671,9 +677,10 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
             p.company === contract.company &&
             p.work.toUpperCase() === contract.work.toUpperCase()
         )) &&
-      `${contract.customer} ${contract.sale} ${contract.unit} ${contract.project} ${contract.company} ${contract.work}`
-        .toLocaleLowerCase('pt-BR')
-        .includes(search.toLocaleLowerCase('pt-BR'))
+      (portfolioView === 'tree' ||
+        `${contract.customer} ${contract.sale} ${contract.unit} ${contract.project} ${contract.company} ${contract.work}`
+          .toLocaleLowerCase('pt-BR')
+          .includes(search.toLocaleLowerCase('pt-BR')))
   );
   const overdue = rows.filter((contract) =>
     contract.snapshot
@@ -849,9 +856,11 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               Carteira de cobrança
             </h1>
-            <p className="text-muted-foreground mt-2 text-sm">
-              Contratos reais, posição financeira e trilha de acompanhamento.
-            </p>
+            {portfolioView !== 'tree' && (
+              <p className="text-muted-foreground mt-2 text-sm">
+                Contratos reais, posição financeira e trilha de acompanhamento.
+              </p>
+            )}
           </div>
           {tab === 'portfolio' && (
             <Button
@@ -865,24 +874,17 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
           )}
         </div>
       )}
-      {tab === 'portfolio' && (
+      {tab === 'portfolio' && demo && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
           <div className="flex items-start gap-3">
             <FlaskConical className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
             <div>
               <p className="text-xs font-semibold">
-                {demo
-                  ? 'Demonstração · dados fictícios'
-                  : 'Carteira real · UAU'}
+                Demonstração · dados fictícios
               </p>
               <p className="text-muted-foreground mt-0.5 text-xs">
-                {demo
-                  ? 'Explore o quadro e clique em um contrato para conhecer a trilha. Nenhuma cobrança será enviada.'
-                  : running
-                    ? 'Importação em andamento. A posição anterior será preservada até concluir.'
-                    : realContracts.length
-                      ? 'Contratos importados e histórico preservado na plataforma. Nenhuma mensagem automática é enviada.'
-                      : 'Use Importar contratos para carregar a carteira configurada.'}
+                Explore o quadro e clique em um contrato para conhecer a trilha.
+                Nenhuma cobrança será enviada.
               </p>
             </div>
           </div>
@@ -895,7 +897,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
               setSelected(null);
             }}
           >
-            {demo ? 'Ver carteira real' : 'Explorar demonstração'}
+            Ver carteira real
             <ArrowRight className="size-3.5" />
           </Button>
         </div>
@@ -923,7 +925,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
             {visibleSetup.scope.mode === 'all'
               ? 'todas as empresas e obras'
               : visibleSetup.scope.projects
-                  .map((p) => p.company + ' / ' + p.work)
+                  .map((p) => p.company + ' - ' + p.work)
                   .join(', ')}
             {run?.finished_at
               ? (run.state === 'succeeded'
@@ -936,6 +938,20 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                 }).format(new Date(run.finished_at))
               : ''}
           </span>
+          {!demo && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto text-xs"
+              onClick={() => {
+                setDemo(true);
+                setSelected(null);
+              }}
+            >
+              <FlaskConical className="size-3.5" />
+              Explorar demonstração
+            </Button>
+          )}
           <Button
             variant="outline"
             disabled={!settingsSaved || running || importing}
@@ -961,7 +977,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
         <Tabs
           value={portfolioView}
           onValueChange={(value) =>
-            setPortfolioView(value as 'board' | 'analytics')
+            setPortfolioView(value as 'board' | 'analytics' | 'tree')
           }
           className={cn('min-w-0 gap-5', expanded && 'min-h-0 flex-1')}
         >
@@ -977,12 +993,18 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
               <TabsTrigger value="analytics" className="px-3">
                 Análises
               </TabsTrigger>
+              <TabsTrigger value="tree" className="gap-2 px-3">
+                Árvore da carteira
+                <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[9px] font-medium">
+                  Beta
+                </span>
+              </TabsTrigger>
             </TabsList>
           </div>
           <div
             className={cn(
               'grid gap-3 sm:grid-cols-2',
-              expanded && 'hidden',
+              (expanded || portfolioView === 'tree') && 'hidden',
               demo ? 'xl:grid-cols-4' : 'xl:grid-cols-5'
             )}
           >
@@ -1079,179 +1101,193 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
               </div>
             ))}
           </div>
-          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_minmax(360px,2fr)_minmax(170px,1fr)_auto]">
-            <div className="min-w-0 space-y-1">
-              <label
-                htmlFor="portfolio-search"
-                className="text-foreground/80 text-xs font-medium"
-              >
-                Buscar contrato
-              </label>
-              <div className="relative">
-                <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
-                <Input
-                  id="portfolio-search"
-                  placeholder="Nome, venda, empreendimento ou unidade…"
-                  className="h-10 pl-9"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+          {portfolioView !== 'tree' && (
+            <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_minmax(360px,2fr)_minmax(170px,1fr)_auto]">
+              <div className="min-w-0 space-y-1">
+                <label
+                  htmlFor="portfolio-search"
+                  className="text-foreground/80 text-xs font-medium"
+                >
+                  Buscar contrato
+                </label>
+                <div className="relative">
+                  <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
+                  <Input
+                    id="portfolio-search"
+                    placeholder="Nome, venda, empreendimento ou unidade…"
+                    className="h-10 pl-9"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <UauSearchChoice
+                  label="Empresa no UAU"
+                  placeholder="Todas as empresas"
+                  value={company === 'all' ? '' : company}
+                  choices={[
+                    { value: '', label: 'Todas as empresas' },
+                    ...[
+                      ...new Set(
+                        (demo ? portfolioExamples : actualCards).map(
+                          (c) => c.company
+                        )
+                      ),
+                    ]
+                      .sort()
+                      .map((code) => ({
+                        value: code,
+                        label:
+                          projectCatalog.catalog?.companies.find(
+                            (c) => c.code === code
+                          )?.name ?? 'Empresa ' + code,
+                      })),
+                  ]}
+                  onChange={(value) => {
+                    setCompany(value || 'all');
+                    setProjectFilter('all');
+                  }}
+                />
+                <UauSearchChoice
+                  label="Obra no UAU"
+                  placeholder={
+                    company === 'all'
+                      ? 'Selecione a empresa primeiro'
+                      : 'Todas as obras'
+                  }
+                  value={projectFilter === 'all' ? '' : projectFilter}
+                  disabled={company === 'all'}
+                  choices={[
+                    { value: '', label: 'Todas as obras' },
+                    ...new Map(
+                      (demo ? portfolioExamples : actualCards)
+                        .filter((c) => c.company === company)
+                        .map((c) => [
+                          c.company + '|' + c.work,
+                          {
+                            value: c.company + '|' + c.work,
+                            label: c.project,
+                          },
+                        ])
+                    ).values(),
+                  ]}
+                  onChange={(value) => setProjectFilter(value || 'all')}
                 />
               </div>
-            </div>
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-              <UauSearchChoice
-                label="Empresa no UAU"
-                placeholder="Todas as empresas"
-                value={company === 'all' ? '' : company}
-                choices={[
-                  { value: '', label: 'Todas as empresas' },
-                  ...[
-                    ...new Set(
-                      (demo ? portfolioExamples : actualCards).map(
-                        (c) => c.company
-                      )
-                    ),
-                  ]
-                    .sort()
-                    .map((code) => ({
-                      value: code,
-                      label:
-                        projectCatalog.catalog?.companies.find(
-                          (c) => c.code === code
-                        )?.name ?? 'Empresa ' + code,
-                    })),
-                ]}
-                onChange={(value) => {
-                  setCompany(value || 'all');
-                  setProjectFilter('all');
-                }}
-              />
-              <UauSearchChoice
-                label="Obra no UAU"
-                placeholder={
-                  company === 'all'
-                    ? 'Selecione a empresa primeiro'
-                    : 'Todas as obras'
-                }
-                value={projectFilter === 'all' ? '' : projectFilter}
-                disabled={company === 'all'}
-                choices={[
-                  { value: '', label: 'Todas as obras' },
-                  ...new Map(
-                    (demo ? portfolioExamples : actualCards)
-                      .filter((c) => c.company === company)
-                      .map((c) => [
-                        c.company + '|' + c.work,
-                        {
-                          value: c.company + '|' + c.work,
-                          label: c.project,
-                        },
-                      ])
-                  ).values(),
-                ]}
-                onChange={(value) => setProjectFilter(value || 'all')}
-              />
-            </div>
-            <div className="min-w-0 space-y-1">
-              <label
-                htmlFor="portfolio-operation"
-                className="text-foreground/80 text-xs font-medium"
-              >
-                Situação
-              </label>
-              <Select
-                value={operation}
-                onValueChange={(value) => {
-                  if (value) setOperation(value);
-                }}
-                items={[
-                  { value: 'all', label: 'Todas as situações' },
-                  ...Object.entries(operationLabels).map(([value, label]) => ({
-                    value,
-                    label,
-                  })),
-                ]}
-              >
-                <SelectTrigger
-                  id="portfolio-operation"
-                  className={cn(glass.glass, 'h-10 w-full rounded-xl')}
+              <div className="min-w-0 space-y-1">
+                <label
+                  htmlFor="portfolio-operation"
+                  className="text-foreground/80 text-xs font-medium"
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent
-                  alignItemWithTrigger={false}
-                  align="start"
-                  className={cn(
-                    glass.glass,
-                    'rounded-xl p-1 duration-200 motion-reduce:animate-none'
-                  )}
-                >
-                  <SelectItem value="all">Todas as situações</SelectItem>
-                  {Object.entries(operationLabels).map(([id, label]) => (
-                    <SelectItem key={id} value={id}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div
-              className={cn(
-                'border-border bg-muted/30 flex h-10 items-center justify-self-end rounded-lg border p-1',
-                portfolioView === 'analytics' && 'hidden'
-              )}
-            >
-              {(
-                [
-                  ['board', Columns3, 'Visualizar quadro'],
-                  ['list', List, 'Visualizar lista'],
-                ] as const
-              ).map(([mode, Icon, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-label={label}
-                  aria-pressed={view === mode}
-                  onClick={() => {
-                    setView(mode);
-                    if (mode === 'list' && expanded) resizeWorkspace(false);
+                  Situação
+                </label>
+                <Select
+                  value={operation}
+                  onValueChange={(value) => {
+                    if (value) setOperation(value);
                   }}
-                  className={cn(
-                    'rounded-md px-2.5 py-1.5',
-                    view === mode
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
+                  items={[
+                    { value: 'all', label: 'Todas as situações' },
+                    ...Object.entries(operationLabels).map(
+                      ([value, label]) => ({
+                        value,
+                        label,
+                      })
+                    ),
+                  ]}
                 >
-                  <Icon className="size-4" />
-                </button>
-              ))}
-              {view === 'board' && (
-                <button
-                  type="button"
-                  onClick={() => resizeWorkspace(!expanded)}
-                  aria-label={
-                    expanded
-                      ? 'Recolher Kanban'
-                      : 'Expandir Kanban para tela cheia'
-                  }
-                  title={expanded ? 'Recolher Kanban (Esc)' : 'Expandir Kanban'}
-                  aria-pressed={expanded}
-                  className="text-muted-foreground hover:text-foreground focus-visible:outline-ring rounded-md px-2.5 py-1.5 focus-visible:outline-2"
-                >
-                  {expanded ? (
-                    <Minimize2 className="size-4" />
-                  ) : (
-                    <Maximize2 className="size-4" />
-                  )}
-                </button>
-              )}
+                  <SelectTrigger
+                    id="portfolio-operation"
+                    className={cn(glass.glass, 'h-10 w-full rounded-xl')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    alignItemWithTrigger={false}
+                    align="start"
+                    className={cn(
+                      glass.glass,
+                      'rounded-xl p-1 duration-200 motion-reduce:animate-none'
+                    )}
+                  >
+                    <SelectItem value="all">Todas as situações</SelectItem>
+                    {Object.entries(operationLabels).map(([id, label]) => (
+                      <SelectItem key={id} value={id}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div
+                className={cn(
+                  'border-border bg-muted/30 flex h-10 items-center justify-self-end rounded-lg border p-1',
+                  portfolioView !== 'board' && 'hidden'
+                )}
+              >
+                {(
+                  [
+                    ['board', Columns3, 'Visualizar quadro'],
+                    ['list', List, 'Visualizar lista'],
+                  ] as const
+                ).map(([mode, Icon, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={view === mode}
+                    onClick={() => {
+                      setView(mode);
+                      if (mode === 'list' && expanded) resizeWorkspace(false);
+                    }}
+                    className={cn(
+                      'rounded-md px-2.5 py-1.5',
+                      view === mode
+                        ? 'bg-card text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </button>
+                ))}
+                {view === 'board' && (
+                  <button
+                    type="button"
+                    onClick={() => resizeWorkspace(!expanded)}
+                    aria-label={
+                      expanded
+                        ? 'Recolher Kanban'
+                        : 'Expandir Kanban para tela cheia'
+                    }
+                    title={
+                      expanded ? 'Recolher Kanban (Esc)' : 'Expandir Kanban'
+                    }
+                    aria-pressed={expanded}
+                    className="text-muted-foreground hover:text-foreground focus-visible:outline-ring rounded-md px-2.5 py-1.5 focus-visible:outline-2"
+                  >
+                    {expanded ? (
+                      <Minimize2 className="size-4" />
+                    ) : (
+                      <Maximize2 className="size-4" />
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
+          <TabsContent value="tree">
+            <PortfolioTree rows={rows} demo={demo} />
+          </TabsContent>
           <TabsContent value="analytics">
             <PortfolioAnalytics
               rows={rows}
               demo={demo}
+              onViewReview={() => {
+                setOperation('review');
+                setPortfolioView('board');
+                setView('board');
+              }}
               onViewContracts={(company, work) => {
                 setCompany(company);
                 setProjectFilter(company + '|' + work);

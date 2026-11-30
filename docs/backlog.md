@@ -12,7 +12,7 @@ Esta revisão distingue código entregue de validação operacional concluída. 
 4. **Confiabilidade da entrega:** o CI geral ainda falha em seis imports CommonJS nos scripts de marca em `docs/brand/octa`; os builds, testes específicos e validação de migrações passam. Corrigir essa pendência para que o CI geral volte a sinalizar regressões novas. As migrations 104/105/115 que faltavam em produção foram aplicadas; a verificação da fila agora participa do deploy e da checagem do schema.
 5. **Operação e recuperação:** conferir alertas de worker parado, tarefas com falha e uma restauração de backup testada. Não presumir que reinício automático ou backup contratado equivalem a uma restauração validada.
 
-**Próximas evoluções de produto:** ocorrências/pendências (BL-002), resumo da jornada (BL-008), formulário UAU completo sugerido por IA (BL-005), e-mails em massa (BL-001) e evolução de SLA/avaliações (BL-006). A emissão de boletos (BL-007) permanece separada por depender da confirmação de autoria e comissão no UAU.
+**Próximas evoluções de produto:** ocorrências/pendências (BL-002), resumo da jornada (BL-008), formulário UAU completo sugerido por IA (BL-005), e-mails em massa (BL-001), evolução de SLA/avaliações (BL-006), upload de documentos para a base de conhecimento da IA (BL-010) e tempos de espera e lembretes configuráveis, incluindo o nó de IA (BL-011). BL-010 e BL-011 adicionados em 30/11/2026. A emissão de boletos (BL-007) permanece separada por depender da confirmação de autoria e comissão no UAU.
 
 ## BL-001 — Avaliar notificações a clientes por email
 
@@ -121,3 +121,25 @@ Proposta técnica e jurídica revisável com escopo inicial, limitações das ev
 - **Implementação prevista:** preservar o texto no normalizador e no modelo do telefone e exibi-lo junto ao número nas informações do contato. Manter separados descrição, tipo de telefone e indicação de principal. Se a API não fornecer a informação, avaliar uma fonte documentada ou consulta específica antes de ampliar a integração.
 - **Integridade:** não perder descrições distintas ao normalizar números iguais; não assumir que telefone relacionado pertence ao titular nem selecioná-lo automaticamente para cobranças por causa do parentesco/descrição.
 - **Critério de aceite:** o usuário identifica a descrição cadastrada ao lado de cada telefone quando disponível, sem rótulos inventados quando o campo estiver vazio; conferir exemplos com familiar, fiador, titular e múltiplos números.
+
+## BL-010 — Alimentar a base de conhecimento da IA com múltiplos documentos
+
+- **Registrado em:** 30/11/2026.
+- **Status:** ideia registrada no backlog; implementação futura.
+- **Objetivo:** permitir que cada empresa ensine à IA seu contexto, serviços, políticas e procedimentos enviando documentos já existentes, reduzindo a necessidade de digitar ou copiar tudo nos campos atuais da plataforma.
+- **Upload:** permitir selecionar e enviar vários documentos Word (.docx) e PDF de uma vez na área da base de conhecimento. Definir limites de quantidade e tamanho e avaliar suporte a Word legado (.doc) e PDFs digitalizados/OCR antes da implementação.
+- **Processamento:** extrair e organizar o conteúdo dos arquivos para consulta pela IA, aproveitando a base de conhecimento existente. Exibir o estado de cada documento (processando, disponível ou com falha) e explicar quando o texto não puder ser extraído.
+- **Gestão e revisão:** permitir conferir o conteúdo extraído, identificar o documento de origem e substituir ou excluir documentos, atualizando o conhecimento usado nas respostas. Manter o cadastro manual como opção complementar.
+- **Uso nas respostas:** disponibilizar o conhecimento processado para os recursos de IA que consultam a base, incluindo o atendimento iniciado pelo nó de IA dos fluxos. Respeitar o isolamento entre empresas e as permissões de gestão da base.
+- **Critério de aceite:** o usuário envia vários arquivos Word/PDF sobre sua empresa, acompanha o resultado por arquivo e consegue testar respostas fundamentadas no conteúdo processado sem transcrevê-lo manualmente. Documentos com falha ficam identificados e não aparecem como conhecimento disponível.
+
+## BL-011 — Configurar tempos de espera e lembretes de retorno, incluindo o nó de IA
+
+- **Registrado em:** 30/11/2026.
+- **Status:** ideia registrada no backlog; implementação futura.
+- **Contexto:** o responsável considera que o lembrete atual em cerca de dois minutos pode ser curto para alguns atendimentos e deseja permitir que o usuário escolha um prazo de até cinco minutos. Também relatou que, após a transferência para a IA, não há configuração de lembrete no nó de IA quando o cliente deixa de responder a uma pergunta.
+- **Espera nos fluxos:** revisar a configuração existente de inatividade e disponibilizar de forma clara a escolha do prazo para lembrar o cliente de retornar, permitindo valores de até cinco minutos. Dois minutos podem permanecer como valor inicial sugerido, sem obrigar todas as empresas a usar o mesmo intervalo.
+- **Espera no atendimento por IA:** adicionar ao nó de IA a opção de ativar/desativar o lembrete, escolher o intervalo de espera pelo retorno do cliente e personalizar a mensagem. Exemplo: após cerca de dois minutos sem resposta a uma pergunta da IA, enviar “Você ainda está aí? Podemos continuar?”.
+- **Contagem e cancelamento:** contar a espera a partir da mensagem da IA que aguarda retorno; cancelar o lembrete pendente quando o cliente responder e iniciar uma nova contagem quando a IA voltar a aguardar resposta. Evitar lembretes duplicados ou repetidos indefinidamente e cancelar os agendamentos ao encerrar o atendimento ou transferi-lo para um humano.
+- **Distinção dos prazos:** apresentar separadamente o intervalo do lembrete e o prazo de eventual encerramento por inatividade. Definir o comportamento após o lembrete e validar que o encerramento, se habilitado, ocorra depois dele.
+- **Critério de aceite:** o usuário configura a espera de até cinco minutos nos fluxos e encontra configuração equivalente no nó de IA. Em um atendimento transferido para IA, uma pergunta sem retorno gera um único lembrete no prazo configurado; responder antes do prazo, encerrar ou transferir para humano impede o envio do lembrete pendente.

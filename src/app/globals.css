@@ -2,6 +2,240 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+.portfolio-tree-layout {
+  width: 100%;
+}
+.portfolio-tree {
+  background: radial-gradient(
+    ellipse at 45% 40%,
+    rgba(11, 31, 36, 0.88) 0%,
+    rgba(7, 19, 24, 0.55) 45%,
+    transparent 78%
+  );
+}
+.portfolio-tree-map {
+  position: relative;
+  contain: layout;
+  container-type: inline-size;
+  width: min(100%, 1320px);
+  margin-inline: auto;
+}
+.portfolio-tree-readout {
+  position: relative;
+  margin: 0 12px 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(7, 19, 24, 0.78);
+  color: #e7eeee;
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+}
+.portfolio-tree-readout-name {
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.portfolio-tree-readout-code {
+  margin: 4px 0 12px;
+  font-size: 10px;
+  color: #a6b9b7;
+}
+.portfolio-tree-contract-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 9px 12px;
+  border: 1px solid rgba(155, 225, 203, 0.65);
+  border-radius: 6px;
+  background: transparent;
+  color: #e1f4ec;
+  box-shadow:
+    0 0 7px rgba(117, 210, 177, 0.13),
+    inset 0 0 6px rgba(117, 210, 177, 0.05);
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.portfolio-tree-contract-button:hover {
+  border-color: #c4f0e0;
+}
+.portfolio-tree-contract-button:focus-visible {
+  outline: 2px solid #b5eada;
+  outline-offset: 3px;
+}
+.portfolio-tree-contracts {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  height: min(72dvh, 720px);
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.025);
+  animation: portfolio-tree-contracts-in 420ms cubic-bezier(0.22, 0.68, 0.2, 1)
+    both;
+  border-radius: 12px;
+  align-self: start;
+}
+.portfolio-tree-contracts[data-closing='true'] {
+  animation: portfolio-tree-contracts-out 260ms ease-in both;
+  pointer-events: none;
+}
+@keyframes portfolio-tree-contracts-out {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+.portfolio-tree-contracts > header,
+.portfolio-tree-contracts > nav {
+  flex-shrink: 0;
+}
+@keyframes portfolio-tree-contracts-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.portfolio-tree-contract-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  flex: 1;
+  overflow-x: hidden;
+}
+@media (min-width: 1024px) {
+  .portfolio-tree-contracts {
+    position: sticky;
+    top: 80px;
+  }
+}
+.portfolio-tree-type-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10px;
+  line-height: 1.7;
+  animation: portfolio-tree-type 260ms steps(20, end) both;
+}
+.portfolio-tree-type-line dt {
+  color: #aec1bd;
+}
+.portfolio-tree-type-line dd {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes portfolio-tree-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@container (min-width: 640px) {
+  .portfolio-tree-readout {
+    position: absolute;
+    width: 260px;
+    margin: 0;
+    left: clamp(12px, var(--readout-x), calc(100% - 272px));
+    top: clamp(12px, var(--readout-y), calc(100% - 340px));
+  }
+}
+.portfolio-tree-energy {
+  stroke-dasharray: 2 358;
+  animation: portfolio-tree-energy 3.6s linear infinite;
+}
+@keyframes portfolio-tree-energy {
+  from {
+    stroke-dashoffset: 360;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.portfolio-tree-structure {
+  transition: opacity 450ms ease;
+}
+.portfolio-tree-viewport {
+  transform-origin: 0 0;
+  will-change: transform;
+  transition: transform 950ms cubic-bezier(0.22, 0.68, 0.2, 1);
+}
+.portfolio-tree-layer {
+  transition:
+    transform 1050ms cubic-bezier(0.22, 0.68, 0.2, 1),
+    opacity 450ms ease;
+}
+.portfolio-tree [data-focused='true'] .portfolio-tree-layer {
+  opacity: 0.5;
+}
+.portfolio-tree-branch {
+  transition:
+    opacity 450ms ease,
+    transform 950ms cubic-bezier(0.22, 0.68, 0.2, 1);
+}
+.portfolio-tree-branch[data-muted='true'] {
+  opacity: 0.35;
+}
+.portfolio-tree-branch:hover,
+.portfolio-tree-branch:focus-visible {
+  opacity: 1;
+}
+.portfolio-tree-branch:hover .branch-focus {
+  opacity: 0.8;
+}
+.portfolio-tree-branch[data-muted='true']:hover {
+  opacity: 0.65;
+}
+.portfolio-tree[data-motion='paused'] .portfolio-tree-energy {
+  animation-play-state: paused;
+}
+.portfolio-tree[data-motion='paused'] .portfolio-tree-type-line {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-tree-energy {
+    animation: none;
+    opacity: 0;
+  }
+  .portfolio-tree-branch,
+  .portfolio-tree-structure {
+    transition: none;
+  }
+  .portfolio-tree-viewport,
+  .portfolio-tree-layer {
+    transition: none;
+  }
+  .portfolio-tree-type-line {
+    animation: none;
+  }
+  .portfolio-tree-contracts,
+  .portfolio-tree-contracts[data-closing='true'] {
+    animation-duration: 1ms;
+    transform: none;
+  }
+}
+
 @custom-variant dark (&:is(.dark *, [data-mode="dark"] *));
 
 /* Small, low-contrast dots keep the conversation in focus in either mode. */

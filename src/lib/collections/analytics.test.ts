@@ -44,6 +44,24 @@ function card(
 }
 
 describe('collection portfolio analytics', () => {
+  it('counts current contracts separately from paid, cancelled, review and excluded', () => {
+    const rows = [
+      card('late', 'overdue', 10000, 30),
+      card('current-a', 'current', 0, 0),
+      card('current-b', 'current', 0, 0),
+      card('paid', 'paid', 0, 0),
+      card('cancelled', 'cancelled', 20000, 100),
+      card('review', 'review', 20000, 100),
+      card('excluded', 'excluded', 20000, 100),
+    ];
+    expect(portfolioAnalytics(rows).projects[0]).toMatchObject({
+      currentContracts: 2,
+      overdueContracts: 1,
+      overdueCents: 10000,
+      share: 1,
+      contracts: 6,
+    });
+  });
   function indexed(row: PortfolioCard, principal: number, total: number) {
     row.snapshot!.calculated = {
       referenceDate: row.snapshot!.referenceDate,
