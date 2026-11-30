@@ -1,5 +1,19 @@
 # Backlog do produto
 
+## Revisão de 29/11/2026
+
+Esta revisão distingue código entregue de validação operacional concluída. Os fluxos, filas por equipe, ordem de chegada, importação revisável da campanha e painel pessoal do atendente foram entregues; isso não comprova todos os cenários de produção.
+
+**Prioridades de validação e refinamento:**
+
+1. **Coexistência WhatsApp:** os templates da campanha têm recibos oficiais de entrega, mas o usuário relatou que alguns não aparecem no aplicativo do remetente. O espelhamento Cloud API → celular continua pendente de confirmação; não confundir com a duplicidade de contatos já corrigida. Validar também celular → plataforma com novas mensagens reais.
+2. **Campanhas e sincronização agendadas:** validar uma execução automática completa em produção, os horários/fuso e logs; testar pausa/cancelamento e retomada sem duplicar destinatários, usando contatos de teste autorizados. Workers estão na VPS com reinício automático e deploy por GitHub Actions; conferir recuperação após reinício/interrupção e eventual backlog.
+3. **Permissões e ciclo de atendimento:** complementar os testes automatizados com o percurso real de fluxo → fila da equipe → assumir → responder → transferir → encerrar → reabrir. Conferir duas tentativas simultâneas de assumir, isolamento entre equipes/organizações e autoria nos indicadores.
+4. **Confiabilidade da entrega:** o CI geral ainda falha em seis imports CommonJS nos scripts de marca em `docs/brand/octa`; os builds, testes específicos e validação de migrações passam. Corrigir essa pendência para que o CI geral volte a sinalizar regressões novas. As migrations 104/105/115 que faltavam em produção foram aplicadas; a verificação da fila agora participa do deploy e da checagem do schema.
+5. **Operação e recuperação:** conferir alertas de worker parado, tarefas com falha e uma restauração de backup testada. Não presumir que reinício automático ou backup contratado equivalem a uma restauração validada.
+
+**Próximas evoluções de produto:** ocorrências/pendências (BL-002), resumo da jornada (BL-008), formulário UAU completo sugerido por IA (BL-005), e-mails em massa (BL-001) e evolução de SLA/avaliações (BL-006). A emissão de boletos (BL-007) permanece separada por depender da confirmação de autoria e comissão no UAU.
+
 ## BL-001 — Avaliar notificações a clientes por email
 
 - **Evolução em 28/11/2026:** envio individual pelo Brevo e recebimento de PDF nos fluxos implementados no código; configuração, limites e ativação em [e-mail nos fluxos](architecture/flow-email-brevo.md). Campanhas em massa e comprovação de notificações continuam fora desta entrega. Os itens históricos abaixo descrevem a proposta original.
@@ -32,7 +46,7 @@ Proposta técnica e jurídica revisável com escopo inicial, limitações das ev
 ## BL-003 — Carteira centralizada e régua de cobrança integrada ao UAU
 
 - **Registrado em:** 23/11/2026.
-- **Status:** planejamento retomado após a reunião com Laércio relatada em 25/11/2026; sincronização coletiva e automações ainda não implementadas.
+- **Status em 29/11/2026:** carteira, configuração de escopo, sincronização persistente/agendada e histórico de execuções implementados. Regras e jornadas têm base no código; homologação financeira, casos de exceção e automação completa da régua continuam pendentes. O detalhamento abaixo também contém objetivos futuros.
 - **Detalhamento:** [carteira, régua, trilha e Kanban](architecture/carteira-regua-cobranca.md), com os pontos recuperados da reunião, limites da integração atual e sequência proposta de entregas.
 - **Configuração e proteção:** parâmetros de implantação por organização, sem filtros fixos da Castel; vendas distratadas não podem receber cobrança automática, independentemente de serem importadas para histórico. Revalidar contrato/saldo antes do envio e cancelar ações pendentes quando houver distrato confirmado.
 - **Objetivo:** apresentar contratos por cliente, empresa, empreendimento/obra e venda, com situação financeira, dias em atraso e histórico das etapas de cobrança.
@@ -46,7 +60,7 @@ Proposta técnica e jurídica revisável com escopo inicial, limitações das ev
 ## BL-004 — Lançar atendimentos no UAU pela plataforma
 
 - **Registrado em:** 24/11/2026.
-- **Status:** backlog por solicitação do responsável; não implementar nesta etapa.
+- **Status em 29/11/2026:** formulário e endpoint de envio ao UAU já implementados, com revisão, confirmação e proteção contra duplicidade. A preparação completa do formulário por IA permanece na BL-005. Conferir o lançamento e a auditoria na instalação real antes de considerar a homologação encerrada.
 - Permitir criar um atendimento no contexto do cliente vinculado e enviá-lo ao UAU.
 - Validar o endpoint de inclusão, campos obrigatórios, categorias, responsável e permissões na versão instalada.
 - Distinguir explicitamente nota interna de atendimento enviado ao UAU, com confirmação de envio, identificador retornado e atualização da linha do tempo.
@@ -68,7 +82,7 @@ Proposta técnica e jurídica revisável com escopo inicial, limitações das ev
 ## BL-006 — Produtividade, SLA e avaliação dos atendimentos
 
 - **Registrado em:** 25/11/2026, após relato da reunião com Laércio.
-- **Status:** planejamento; métricas, metas e modalidade de avaliação a confirmar.
+- **Status em 29/11/2026:** painéis de administrador/supervisor e painel pessoal do atendente implementados, com métricas de resposta, conversas, espera e fila por chegada. Horário útil, pausas, SLA completo por ciclo, responsabilidade histórica detalhada e avaliação de qualidade/satisfação ainda precisam de definição e evolução.
 - Relatórios e gráficos por período, empresa/obra, departamento/equipe e responsável, com volume, tarefas, pendências e conclusões.
 - Separar SLA (primeira resposta, retorno, resolução e cumprimento de metas) de avaliação de qualidade/satisfação. Confirmar se a avaliação será dada pelo cliente, pelo supervisor ou por ambos.
 - Definir horário útil, pausas, início/fim dos relógios e tratamento de transferências; preservar autoria e responsabilidade histórica.
