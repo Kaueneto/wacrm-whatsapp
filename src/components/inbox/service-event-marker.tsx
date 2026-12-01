@@ -52,10 +52,12 @@ export function ServiceEventMarker({ event }: { event: ServiceEvent }) {
           className="mt-0.5 block text-[10px] opacity-75"
         >
           {format.dateTime(new Date(event.created_at), {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
-          })}{' '}
-          · {t('internal')}
+          })}
         </time>
       </div>
     </div>
