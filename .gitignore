@@ -59,3 +59,4 @@ supabase/.temp/
 
 # Local diagnostics and development server logs
 /.cache/
+/debug.log
