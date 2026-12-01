@@ -69,7 +69,10 @@ export async function readPortfolioContracts(
   setup?: PortfolioSetup
 ): Promise<CollectionSnapshot[]> {
   const result: CollectionSnapshot[] = [];
-  for (let start = 0; start < 100000; start += 1000) {
+  // Snapshots contain full installment histories; large pages can exceed the
+  // database statement timeout even when the number of sales is modest.
+  const pageSize = 100;
+  for (let start = 0; start < 100000; start += pageSize) {
     let query = db
       .from('collection_contracts')
       .select('data')
@@ -81,7 +84,7 @@ export async function readPortfolioContracts(
       ]);
     const { data, error } = await query
       .order('contract_key')
-      .range(start, start + 999);
+      .range(start, start + pageSize - 1);
     if (error)
       throw new UauError(
         `Não foi possível ler a posição anterior da carteira${error.code ? ` (código ${error.code})` : ''}. A carteira anterior foi preservada.`,
@@ -92,7 +95,7 @@ export async function readPortfolioContracts(
         .map((row) => row.data as CollectionSnapshot)
         .filter((row) => !setup || projectInScope(setup, row.company, row.work))
     );
-    if (!data || data.length < 1000) return result;
+    if (!data || data.length < pageSize) return result;
   }
   throw new UauError(
     'A carteira excedeu o limite de leitura desta versão.',
@@ -145,7 +148,8 @@ export async function readPortfolioCards(
   const projection =
     'key:data->>key,customerId:data->customerId,company:data->>company,work:data->>work,sale:data->sale,customer:data->>customer,project:data->>project,unit:data->>unit,referenceDate:data->>referenceDate,state:data->>state,delay:data->delay,overdueCents:data->overdueCents,openCents:data->openCents,overdueCount:data->overdueCount,cancellationDate:data->cancellationDate,stageId:data->stageId,ruleName:data->>ruleName,reason:data->reason,calculated:data->calculated';
   const result: CollectionSummary[] = [];
-  for (let start = 0; start < 100000; start += 1000) {
+  const pageSize = 100;
+  for (let start = 0; start < 100000; start += pageSize) {
     let query = db
       .from('collection_contracts')
       .select(projection)
@@ -157,14 +161,14 @@ export async function readPortfolioCards(
       ]);
     const { data, error } = await query
       .order('contract_key')
-      .range(start, start + 999);
+      .range(start, start + pageSize - 1);
     if (error) throw new UauError('Não foi possível ler a carteira.', 503);
     result.push(
       ...((data ?? []) as unknown as CollectionSummary[]).filter(
         (row) => !setup || projectInScope(setup, row.company, row.work)
       )
     );
-    if (!data || data.length < 1000) return result;
+    if (!data || data.length < pageSize) return result;
   }
   throw new UauError('A carteira excede o limite desta versão.', 422);
 }

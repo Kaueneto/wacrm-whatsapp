@@ -12,7 +12,12 @@ vi.mock('@/lib/uau/connection-store', () => ({
   getUauConnectionRevision: mocked.revision,
   withUauReadSession: mocked.session,
 }));
-import { executePortfolioSync } from './sync';
+import {
+  executePortfolioSync,
+  readPortfolioCards,
+  readPortfolioContracts,
+} from './sync';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 function previous(
   company: string,
@@ -80,7 +85,10 @@ function harness(prior: CollectionSnapshot[]) {
     chain[key] = vi.fn(() => chain);
   chain.range = vi
     .fn()
-    .mockResolvedValue({ data: prior.map((data) => ({ data })), error: null });
+    .mockImplementation(async (start: number, end: number) => ({
+      data: prior.slice(start, end + 1).map((data) => ({ data })),
+      error: null,
+    }));
   const lease: Record<string, unknown> = {};
   for (const key of ['eq', 'gt', 'select']) lease[key] = vi.fn(() => lease);
   lease.maybeSingle = vi
@@ -131,6 +139,61 @@ beforeEach(() => {
   mocked.session.mockImplementation((_account, callback) =>
     callback(mocked.read, 'revision')
   );
+});
+describe('bounded portfolio database reads', () => {
+  it.each(['snapshots', 'cards'])(
+    'reads every %s page without exceeding the database payload budget',
+    async (kind) => {
+      const records = Array.from({ length: 257 }, (_, index) =>
+        previous('900', '00001', index + 1)
+      );
+      const h = harness(records);
+      h.chain.range.mockImplementation(async (start: number, end: number) => {
+        if (end - start + 1 > 100)
+          return { data: null, error: { code: '57014' } };
+        return {
+          data: records
+            .slice(start, end + 1)
+            .map((data) => (kind === 'snapshots' ? { data } : data)),
+          error: null,
+        };
+      });
+      const reader =
+        kind === 'snapshots' ? readPortfolioContracts : readPortfolioCards;
+      const result = await reader(
+        mocked.admin() as SupabaseClient,
+        'account',
+        'revision'
+      );
+      expect(result.map((row) => row.key)).toEqual(
+        records.map((row) => row.key)
+      );
+      expect(h.chain.eq).toHaveBeenCalledWith('account_id', 'account');
+      expect(h.chain.eq).toHaveBeenCalledWith('source_revision', 'revision');
+    }
+  );
+  it('rejects a failed later page instead of publishing a truncated prior position', async () => {
+    const h = harness(
+      Array.from({ length: 201 }, (_, index) =>
+        previous('900', '00001', index + 1)
+      )
+    );
+    h.chain.range
+      .mockResolvedValueOnce({
+        data: Array.from({ length: 100 }, (_, index) => ({
+          data: previous('900', '00001', index + 1),
+        })),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: { code: '57014' } });
+    await expect(
+      readPortfolioContracts(
+        mocked.admin() as SupabaseClient,
+        'account',
+        'revision'
+      )
+    ).rejects.toThrow('57014');
+  });
 });
 describe('strict import scope', () => {
   it('does not turn a confirmed publication into a retry if final telemetry fails', async () => {
@@ -221,21 +284,6 @@ describe('strict import scope', () => {
     );
     // The database filter normally avoids these rows; app validation is a second boundary.
     const h = harness([...old, previous('900', '00001', 1)]);
-    h.chain.range
-      .mockResolvedValueOnce({
-        data: old.slice(0, 1000).map((data) => ({ data })),
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: old.slice(1000, 2000).map((data) => ({ data })),
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: [...old.slice(2000), previous('900', '00001', 1)].map((data) => ({
-          data,
-        })),
-        error: null,
-      });
     h.execute
       .mockResolvedValueOnce([uau(1, 'open'), uau(2, 'open')])
       .mockResolvedValueOnce([
