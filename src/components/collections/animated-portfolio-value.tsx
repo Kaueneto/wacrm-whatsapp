@@ -43,9 +43,13 @@ export function AnimatedPortfolioValue({
     let started: number | undefined;
     let frame: number;
     const tick = (time: number) => {
-      started ??= time;
-      const progress = Math.min(1, (time - started) / 650);
-      node.textContent = format(value * (1 - (1 - progress) ** 3));
+      // Let the panel enter before counting, then keep the movement visible
+      // through the middle instead of reaching most of the total immediately.
+      started ??= time + 180;
+      const progress = Math.max(0, Math.min(1, (time - started) / 1400));
+      node.textContent = format(
+        value * ((1 - Math.cos(progress * Math.PI)) / 2)
+      );
       if (progress < 1) frame = requestAnimationFrame(tick);
       else completed.current = true;
     };

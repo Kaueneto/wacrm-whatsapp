@@ -159,7 +159,7 @@ function ContractCard({
     <button
       type="button"
       onClick={onSelect}
-      className="group focus-visible:outline-ring w-full min-w-0 rounded-xl bg-white p-3.5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-2 dark:bg-[#2b2b2f] dark:hover:bg-[#353539]"
+      className="group focus-visible:outline-ring w-full min-w-0 rounded-xl bg-white p-3.5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-2 dark:bg-[#20242a] dark:ring-1 dark:ring-white/6 dark:ring-inset dark:hover:bg-[#282c32]"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold tracking-tight">
@@ -1571,7 +1571,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   {columns.map((column) => (
                     <section
                       key={column.id}
-                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#18181b]"
+                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#14171b] dark:ring-1 dark:ring-white/4 dark:ring-inset"
                     >
                       <div className="shrink-0 px-1 pt-1 pb-4">
                         <div className="flex items-center gap-2">
