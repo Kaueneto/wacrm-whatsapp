@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { browserTimeZone, type OverviewRange } from '@/lib/dashboard/overview';
 import {
   performanceMetrics,
+  performanceValue,
   rankPerformance,
   type PerformanceMetric,
   type TeamPerformance,
@@ -107,13 +108,18 @@ export function TeamPerformanceView({
     [selected, metric]
   );
   const mine = members.find((m) => m.userId === data?.userId);
-  const max = Math.max(1, ...teams.map((team) => team[metric] ?? 0));
-  const show = (value: number | null) =>
-    value === null
-      ? t('noSamples')
-      : metric === 'medianMinutes'
-        ? duration(value)
-        : format.number(value);
+  const max = Math.max(
+    1,
+    ...teams.map((team) => performanceValue(team[metric]) ?? 0)
+  );
+  const show = (value: unknown, criterion: PerformanceMetric = metric) => {
+    const numeric = performanceValue(value);
+    return numeric === null
+      ? t(criterion === 'medianMinutes' ? 'noSamples' : 'noMetric')
+      : criterion === 'medianMinutes'
+        ? duration(numeric)
+        : format.number(numeric);
+  };
   return (
     <Card
       className="min-w-0 gap-5"
@@ -157,8 +163,6 @@ export function TeamPerformanceView({
           <span>
             {t(metric === 'medianMinutes' ? 'lowerBetter' : 'higherBetter')}
           </span>
-          {metric === 'attended' && <span>{t('respondedHint')}</span>}
-          {metric === 'closedBy' && <span>{t('closureHint')}</span>}
           {data && (
             <span>
               {format.dateTime(new Date(data.periodStart), {
@@ -175,6 +179,12 @@ export function TeamPerformanceView({
             </span>
           )}
         </div>
+        <p className="text-muted-foreground text-xs leading-relaxed">
+          <strong className="text-foreground font-medium">
+            {t(`metrics.${metric}`)}:{' '}
+          </strong>
+          {t(`definitionsText.${metric}`)}
+        </p>
       </CardHeader>
       <CardContent className="space-y-5">
         {failed && (
@@ -199,7 +209,12 @@ export function TeamPerformanceView({
         ) : (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)]">
             <section className="min-w-0 space-y-3" aria-label={t('comparison')}>
-              <h3 className="text-sm font-medium">{t('comparison')}</h3>
+              <div>
+                <h3 className="text-sm font-medium">{t('comparison')}</h3>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {t(`metrics.${metric}`)}
+                </p>
+              </div>
               <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
                 {teams.map((team) => (
                   <button
@@ -235,10 +250,10 @@ export function TeamPerformanceView({
                       <div
                         className={cn(
                           'h-full rounded-full bg-gradient-to-r from-teal-600 to-cyan-400 motion-safe:transition-[width] motion-safe:duration-300',
-                          team[metric] === null && 'opacity-0'
+                          performanceValue(team[metric]) === null && 'opacity-0'
                         )}
                         style={{
-                          width: `${((team[metric] ?? 0) / max) * 100}%`,
+                          width: `${((performanceValue(team[metric]) ?? 0) / max) * 100}%`,
                         }}
                       />
                     </div>
@@ -266,7 +281,11 @@ export function TeamPerformanceView({
                   {mine && (
                     <p className="bg-primary/10 text-primary rounded-lg px-3 py-2 text-sm font-medium">
                       {mine.rank === null
-                        ? t('yourNoSamples')
+                        ? t(
+                            metric === 'medianMinutes'
+                              ? 'yourNoSamples'
+                              : 'noMetric'
+                          )
                         : t('yourPosition', { rank: mine.rank })}
                     </p>
                   )}
@@ -285,7 +304,7 @@ export function TeamPerformanceView({
                         {t(`metrics.${key}`)}
                       </p>
                       <p className="mt-1 text-lg font-semibold tabular-nums">
-                        {format.number(selected[key])}
+                        {show(selected[key], key)}
                       </p>
                     </div>
                   ))}

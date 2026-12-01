@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest';
-import { rankPerformance, type PerformanceMetrics } from './team-performance';
+import {
+  performanceValue,
+  rankPerformance,
+  type PerformanceMetrics,
+} from './team-performance';
 const row = (
   name: string,
   attended: number,
@@ -55,4 +59,39 @@ it('supports empty teams and tied zero-activity members', () => {
       (r) => r.rank
     )
   ).toEqual([1, 1]);
+});
+
+it('does not give omitted or invalid closure metrics a rank or confuse them with zero', () => {
+  const rows = [
+    { ...row('Legacy RPC', 10, 5), closedBy: undefined as unknown as number },
+    { ...row('Invalid RPC', 5, 5), closedBy: NaN },
+    { ...row('No closures', 2, 5), closedBy: 0 },
+    { ...row('Closer', 1, 5), closedBy: 3 },
+  ];
+  expect(
+    rankPerformance(rows, 'closedBy').map((r) => [r.name, r.rank])
+  ).toEqual([
+    ['Closer', 1],
+    ['No closures', 2],
+    ['Legacy RPC', null],
+    ['Invalid RPC', null],
+  ]);
+});
+
+it.each([
+  { value: undefined },
+  { value: null },
+  { value: NaN },
+  { value: Infinity },
+  { value: '3' },
+])(
+  'keeps unavailable or non-numeric API results out of number formatting ($value)',
+  ({ value }) => {
+    expect(performanceValue(value)).toBeNull();
+  }
+);
+
+it('preserves a measured zero and fractional response times', () => {
+  expect(performanceValue(0)).toBe(0);
+  expect(performanceValue(1.25)).toBe(1.25);
 });
