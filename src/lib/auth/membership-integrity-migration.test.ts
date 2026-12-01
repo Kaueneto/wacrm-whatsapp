@@ -53,7 +53,11 @@ describe("account membership integrity migrations", () => {
   });
 
   it("only notifies assignees who belong to the conversation's account", () => {
-    expect(latestFunctionBody("notify_conversation_assigned")).toMatch(membershipCheck);
+    const body = latestFunctionBody("notify_conversation_assigned");
+    expect(body).toMatch(
+      /into\s+v_assignee\s+from\s+profiles\s+where\s+user_id\s*=\s*new\.assigned_agent_id\s+and\s+account_id\s*=\s*new\.account_id;\s+if\s+not\s+found\s+then\s+return\s+new/i,
+    );
+    expect(body).toMatch(/where\s+p\.account_id\s*=\s*new\.account_id\s+and/i);
   });
 
   it("drops assignees who are not members of the conversation's account", () => {
