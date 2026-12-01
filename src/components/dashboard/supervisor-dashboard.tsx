@@ -16,6 +16,7 @@ import { MessageVolumeCard } from './message-volume-card'
 import { OverviewRangeControl } from './overview-range-control'
 import { ReplyQueueCard } from './reply-queue-card'
 import { TeamCard } from './team-card'
+import { TeamPerformancePanel } from './team-performance-panel'
 import { WhatsAppCostCard } from './whatsapp-cost-card'
 
 const metrics = ['open', 'pending', 'closed', 'waiting', 'unassigned'] as const
@@ -84,6 +85,7 @@ export function SupervisorDashboard() {
         <>
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <KpiRow data={data} supervisor />
+          <TeamPerformancePanel range={range} />
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <MessageVolumeCard data={data} />
             <ReplyQueueCard data={data} now={now} />

@@ -141,6 +141,58 @@
     "createdButNotApplied": "A tag foi criada. Selecione-a na lista para tentar aplicá-la novamente."
   },
   "Dashboard": {
+    "performance": {
+      "title": "Desempenho das equipes",
+      "memberScope": "Acompanhe suas equipes e sua posição entre os atendentes.",
+      "departmentScope": "Compare as equipes do seu departamento e explore cada ranking.",
+      "accountScope": "Compare as equipes e veja quem se destaca em cada indicador.",
+      "criterion": "Comparar por",
+      "value": "Resultado",
+      "time": "Tempo",
+      "lowerBetter": "Menor tempo é melhor · sem amostra não recebe posição",
+      "higherBetter": "Maior quantidade aparece primeiro · empates compartilham posição",
+      "failed": "Não foi possível carregar o desempenho das equipes.",
+      "retry": "Tentar novamente",
+      "noTeams": "Você ainda não tem equipes disponíveis neste escopo.",
+      "comparison": "Comparativo por equipe",
+      "ranking": "Ranking da equipe",
+      "rankingHint": "Mesmo período e critério para todos os integrantes.",
+      "yourPosition": "Você está em {rank}º",
+      "yourNoSamples": "Você ainda não tem amostras de resposta",
+      "position": "Posição",
+      "attendant": "Atendente",
+      "you": "Você",
+      "unnamed": "Atendente sem nome",
+      "former": "Participou no período",
+      "noMembers": "Nenhum integrante ou atividade neste período.",
+      "noSamples": "Sem amostra",
+      "samples": "{count, plural, one {# resposta medida} other {# respostas medidas}}",
+      "unassignedClosures": "{count, plural, one {# encerrado sem responsável: incluído no total da equipe.} other {# encerrados sem responsável: incluídos no total da equipe.}}",
+      "definitions": "Como os indicadores são calculados",
+      "metrics": {
+        "attended": "Atendimentos respondidos",
+        "messages": "Mensagens enviadas",
+        "replySamples": "Respostas ao cliente",
+        "closed": "Encerrados sob responsabilidade",
+        "medianMinutes": "Tempo mediano de resposta"
+      },
+      "definitionLabels": {
+        "attended": "Atendimentos respondidos",
+        "messages": "Mensagens enviadas",
+        "replySamples": "Respostas ao cliente",
+        "medianMinutes": "Mediana de resposta",
+        "closed": "Encerrados sob responsabilidade",
+        "attribution": "Equipe e período"
+      },
+      "definitionsText": {
+        "attended": "Conversas diferentes com mensagem humana enviada no período. Uma conversa atendida por duas pessoas conta para ambas; o total da equipe conta essa conversa uma só vez.",
+        "messages": "Mensagens humanas enviadas no período, incluindo complementos. IA, automações e envios com falha ficam fora. Mais mensagens não significam, por si só, melhor atendimento.",
+        "replySamples": "Primeira resposta humana após uma sequência de mensagens do cliente. Complementos seguidos do atendente não criam novas amostras.",
+        "medianMinutes": "Tempo entre a primeira mensagem da sequência do cliente e a primeira resposta humana. Metade das amostras ficou abaixo desse tempo e metade acima. Inclui o tempo fora do expediente; sem respostas medidas, aparece “Sem amostra”.",
+        "closed": "Conversas atualmente encerradas, com último encerramento no período, atribuídas ao responsável daquela ocasião. Não comprova quem clicou em encerrar nem resolução definitiva; ciclos anteriores de conversas reabertas não entram.",
+        "attribution": "A equipe é reconstruída pelo histórico de transferências na data de cada resposta ou encerramento. Sem transferências registradas, usa-se a equipe da conversa. O ranking inclui membros atuais sem atividade e participantes identificados no período; não mede ociosidade nem qualidade."
+      }
+    },
     "agent": {
       "title": "Meu atendimento",
       "description": "Suas conversas, tempos de resposta e a fila compartilhada das suas equipes.",

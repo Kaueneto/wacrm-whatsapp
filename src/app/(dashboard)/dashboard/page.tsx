@@ -31,6 +31,7 @@ import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
+import { TeamPerformancePanel } from '@/components/dashboard/team-performance-panel'
 import { SupportDashboard } from '@/components/dashboard/support-dashboard'
 import { AgentDashboard } from '@/components/dashboard/agent-dashboard'
 import { SupervisorDashboard } from '@/components/dashboard/supervisor-dashboard'
@@ -171,6 +172,7 @@ function DashboardPageInner() {
         <>
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <KpiRow data={data} />
+          <TeamPerformancePanel range={range} />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <MessageVolumeCard data={data} />

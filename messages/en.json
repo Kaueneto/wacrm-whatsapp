@@ -141,6 +141,58 @@
     "createdButNotApplied": "The tag was created. Select it from the list to try applying it again."
   },
   "Dashboard": {
+    "performance": {
+      "title": "Team performance",
+      "memberScope": "Follow your teams and your position among teammates.",
+      "departmentScope": "Compare teams in your department and explore each ranking.",
+      "accountScope": "Compare teams and see who leads each metric.",
+      "criterion": "Compare by",
+      "value": "Result",
+      "time": "Time",
+      "lowerBetter": "Lower time is better · no samples means no rank",
+      "higherBetter": "Higher counts first · ties share a position",
+      "failed": "Could not load team performance.",
+      "retry": "Try again",
+      "noTeams": "No teams are available in your scope yet.",
+      "comparison": "Team comparison",
+      "ranking": "Team ranking",
+      "rankingHint": "The same period and criterion for every member.",
+      "yourPosition": "You are #{rank}",
+      "yourNoSamples": "You have no response samples yet",
+      "position": "Position",
+      "attendant": "Agent",
+      "you": "You",
+      "unnamed": "Unnamed agent",
+      "former": "Active during this period",
+      "noMembers": "No members or activity during this period.",
+      "noSamples": "No samples",
+      "samples": "{count, plural, one {# measured response} other {# measured responses}}",
+      "unassignedClosures": "{count, plural, one {# closed conversation without an assignee is included in the team total.} other {# closed conversations without an assignee are included in the team total.}}",
+      "definitions": "How these metrics are calculated",
+      "metrics": {
+        "attended": "Conversations answered",
+        "messages": "Messages sent",
+        "replySamples": "Customer responses",
+        "closed": "Closed while responsible",
+        "medianMinutes": "Median response time"
+      },
+      "definitionLabels": {
+        "attended": "Conversations answered",
+        "messages": "Messages sent",
+        "replySamples": "Customer responses",
+        "medianMinutes": "Median response time",
+        "closed": "Closed while responsible",
+        "attribution": "Team and period"
+      },
+      "definitionsText": {
+        "attended": "Distinct conversations with a human message sent during the period. A conversation handled by two people counts for both; the team total counts it only once.",
+        "messages": "Human messages sent during the period, including follow-ups. AI, automations and failed sends are excluded. More messages alone do not mean better service.",
+        "replySamples": "The first human reply after a series of customer messages. Consecutive agent follow-ups do not create additional samples.",
+        "medianMinutes": "Time from the first customer message in a series to the first human response. Half the samples are below this time and half above. Includes time outside working hours; without measured responses, shows “No samples”.",
+        "closed": "Currently closed conversations whose latest closure occurred during the period, attributed to the assignee at that time. This does not prove who clicked close or definitive resolution; earlier cycles of reopened conversations are excluded.",
+        "attribution": "The team is reconstructed from transfer history at the time of each reply or closure. Without recorded transfers, the conversation's team is used. The ranking includes current members without activity and identified participants during the period; it does not measure idleness or quality."
+      }
+    },
     "agent": {
       "title": "My support dashboard",
       "description": "Your conversations, response times and the shared queue of your teams.",

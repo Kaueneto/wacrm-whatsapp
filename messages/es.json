@@ -141,6 +141,58 @@
     "createdButNotApplied": "Se creó la etiqueta. Selecciónala en la lista para volver a aplicarla."
   },
   "Dashboard": {
+    "performance": {
+      "title": "Desempeño de los equipos",
+      "memberScope": "Consulta tus equipos y tu posición entre los agentes.",
+      "departmentScope": "Compara los equipos de tu departamento y explora cada clasificación.",
+      "accountScope": "Compara equipos y descubre quién destaca en cada indicador.",
+      "criterion": "Comparar por",
+      "value": "Resultado",
+      "time": "Tiempo",
+      "lowerBetter": "Menor tiempo es mejor · sin muestras no hay posición",
+      "higherBetter": "Mayor cantidad primero · los empates comparten posición",
+      "failed": "No se pudo cargar el desempeño de los equipos.",
+      "retry": "Reintentar",
+      "noTeams": "Todavía no hay equipos disponibles en tu ámbito.",
+      "comparison": "Comparación por equipo",
+      "ranking": "Clasificación del equipo",
+      "rankingHint": "El mismo período y criterio para todos.",
+      "yourPosition": "Estás en la posición {rank}",
+      "yourNoSamples": "Todavía no tienes muestras de respuesta",
+      "position": "Posición",
+      "attendant": "Agente",
+      "you": "Tú",
+      "unnamed": "Agente sin nombre",
+      "former": "Participó en el período",
+      "noMembers": "Sin integrantes ni actividad durante este período.",
+      "noSamples": "Sin muestras",
+      "samples": "{count, plural, one {# respuesta medida} other {# respuestas medidas}}",
+      "unassignedClosures": "{count, plural, one {# conversación cerrada sin responsable incluida en el total.} other {# conversaciones cerradas sin responsable incluidas en el total.}}",
+      "definitions": "Cómo se calculan los indicadores",
+      "metrics": {
+        "attended": "Conversaciones atendidas",
+        "messages": "Mensajes enviados",
+        "replySamples": "Respuestas al cliente",
+        "closed": "Cerradas bajo responsabilidad",
+        "medianMinutes": "Mediana de respuesta"
+      },
+      "definitionLabels": {
+        "attended": "Conversaciones atendidas",
+        "messages": "Mensajes enviados",
+        "replySamples": "Respuestas al cliente",
+        "medianMinutes": "Mediana de respuesta",
+        "closed": "Cerradas bajo responsabilidad",
+        "attribution": "Equipo y período"
+      },
+      "definitionsText": {
+        "attended": "Conversaciones distintas con mensajes humanos enviados durante el período. Si dos personas atienden una conversación, cuenta para ambas; el total del equipo la cuenta una sola vez.",
+        "messages": "Mensajes humanos enviados, incluidos complementos. Se excluyen IA, automatizaciones y envíos fallidos. Más mensajes no significan por sí solos mejor atención.",
+        "replySamples": "Primera respuesta humana tras una secuencia de mensajes del cliente. Los mensajes consecutivos del agente no crean muestras adicionales.",
+        "medianMinutes": "Tiempo desde el primer mensaje de la secuencia del cliente hasta la primera respuesta humana. La mitad de las muestras queda por debajo y la otra mitad por encima. Incluye tiempo fuera del horario laboral; sin respuestas medidas aparece “Sin muestras”.",
+        "closed": "Conversaciones actualmente cerradas cuyo último cierre ocurrió durante el período, atribuidas al responsable de ese momento. No demuestra quién pulsó cerrar ni una resolución definitiva; no incluye ciclos anteriores de conversaciones reabiertas.",
+        "attribution": "El equipo se reconstruye con el historial de transferencias en la fecha de cada respuesta o cierre. Sin transferencias registradas se usa el equipo de la conversación. Incluye integrantes actuales sin actividad y participantes identificados en el período; no mide inactividad ni calidad."
+      }
+    },
     "agent": {
       "title": "Mi atención",
       "description": "Tus conversaciones, tiempos de respuesta y la cola compartida de tus equipos.",

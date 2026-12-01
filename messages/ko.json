@@ -141,6 +141,58 @@
     "createdButNotApplied": "태그를 만들었습니다. 목록에서 태그를 선택해 다시 적용하세요."
   },
   "Dashboard": {
+    "performance": {
+      "title": "팀 성과",
+      "memberScope": "소속 팀과 팀 내 순위를 확인하세요.",
+      "departmentScope": "부서 내 팀을 비교하고 팀별 순위를 확인하세요.",
+      "accountScope": "팀을 비교하고 지표별 성과를 확인하세요.",
+      "criterion": "비교 지표",
+      "value": "결과",
+      "time": "시간",
+      "lowerBetter": "시간이 짧을수록 좋음 · 표본이 없으면 순위 없음",
+      "higherBetter": "수량이 많은 순 · 동점은 같은 순위",
+      "failed": "팀 성과를 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "noTeams": "접근할 수 있는 팀이 아직 없습니다.",
+      "comparison": "팀 비교",
+      "ranking": "팀 내 순위",
+      "rankingHint": "모든 팀원에게 동일한 기간과 기준을 적용합니다.",
+      "yourPosition": "내 순위: {rank}위",
+      "yourNoSamples": "아직 응답 표본이 없습니다",
+      "position": "순위",
+      "attendant": "상담원",
+      "you": "나",
+      "unnamed": "이름 없는 상담원",
+      "former": "해당 기간 참여",
+      "noMembers": "해당 기간의 팀원 또는 활동이 없습니다.",
+      "noSamples": "표본 없음",
+      "samples": "측정된 응답 {count}건",
+      "unassignedClosures": "담당자 없는 종료 {count}건이 팀 합계에 포함됩니다.",
+      "definitions": "지표 계산 방식",
+      "metrics": {
+        "attended": "응답한 대화",
+        "messages": "보낸 메시지",
+        "replySamples": "고객 응답",
+        "closed": "담당 중 종료된 대화",
+        "medianMinutes": "응답 시간 중앙값"
+      },
+      "definitionLabels": {
+        "attended": "응답한 대화",
+        "messages": "보낸 메시지",
+        "replySamples": "고객 응답",
+        "medianMinutes": "응답 시간 중앙값",
+        "closed": "담당 중 종료된 대화",
+        "attribution": "팀 및 기간"
+      },
+      "definitionsText": {
+        "attended": "기간 내 사람이 메시지를 보낸 고유 대화 수입니다. 두 명이 응대한 대화는 각 상담원에게 집계되며 팀 합계에서는 한 번만 집계됩니다.",
+        "messages": "추가 메시지를 포함해 기간 내 사람이 보낸 메시지입니다. AI, 자동화 및 실패한 발송은 제외됩니다. 메시지 수가 많다고 서비스가 더 좋은 것은 아닙니다.",
+        "replySamples": "고객의 연속 메시지 이후 첫 번째 사람 응답입니다. 상담원의 연속 추가 메시지는 새 표본이 아닙니다.",
+        "medianMinutes": "고객의 연속 메시지 중 첫 메시지부터 첫 사람 응답까지의 시간입니다. 표본의 절반은 이보다 짧고 나머지 절반은 깁니다. 근무 외 시간도 포함되며 표본이 없으면 “표본 없음”으로 표시됩니다.",
+        "closed": "현재 종료 상태이며 기간 내 마지막 종료가 발생한 대화를 당시 담당자에게 집계합니다. 종료 버튼을 누른 사람이나 최종 해결 여부를 증명하지 않으며 재개된 대화의 이전 주기는 제외됩니다.",
+        "attribution": "각 응답 또는 종료 시점의 이관 기록으로 팀을 재구성합니다. 기록이 없으면 대화의 팀을 사용합니다. 현재 활동 없는 팀원과 기간 내 참여자를 포함하며 유휴 시간이나 품질을 측정하지 않습니다."
+      }
+    },
     "agent": {
       "title": "내 상담 현황",
       "description": "내 대화와 응답 시간, 소속 팀의 공동 대기열입니다.",

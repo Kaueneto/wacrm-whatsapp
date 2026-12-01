@@ -26,6 +26,7 @@ import { BarChart } from '@/components/tremor/bar-chart';
 import { ActivityFeed } from './activity-feed';
 import { OverviewRangeControl } from './overview-range-control';
 import { Skeleton } from './skeleton';
+import { TeamPerformancePanel } from './team-performance-panel';
 import { EmptyState } from './empty-state';
 import { useFormatDuration } from './use-format-duration';
 import motion from '@/components/ui/surface-motion.module.css';
@@ -254,6 +255,7 @@ export function AgentDashboard() {
               </Link>
             ))}
           </div>
+          <TeamPerformancePanel range={range} />
           <div className="grid gap-4 xl:grid-cols-2">
             <Card className={motion.surface}>
               <CardHeader>
