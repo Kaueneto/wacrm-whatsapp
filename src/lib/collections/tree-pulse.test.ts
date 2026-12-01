@@ -33,6 +33,25 @@ describe('single tree pulse routes', () => {
       root.point(0)
     );
     for (const route of routes) {
+      expect(route.trunkPaths).toHaveLength(rootStarts.length);
+      expect(new Set(route.trunkPaths).size).toBe(rootStarts.length);
+      expect(
+        route.trunkPaths.some((path) =>
+          path.endsWith(`L ${route.joint.x} ${route.joint.y}`)
+        )
+      ).toBe(true);
+      expect(
+        route.branchPath.startsWith(`M ${route.joint.x} ${route.joint.y} L `)
+      ).toBe(true);
+      expect((route.branchPath.match(/M /g) ?? []).length).toBe(1);
+      expect(route.branchPath).toContain(`L ${route.end.x} ${route.end.y}`);
+      for (const root of rootStarts) {
+        expect(
+          route.trunkPaths.some((path) =>
+            path.startsWith('M ' + root.x + ' ' + root.y + ' L ')
+          )
+        ).toBe(true);
+      }
       expect((route.path.match(/M /g) ?? []).length).toBe(1);
       expect(route.path).not.toContain('NaN');
       expect(
