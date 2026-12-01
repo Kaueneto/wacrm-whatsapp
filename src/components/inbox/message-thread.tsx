@@ -650,6 +650,7 @@ export function MessageThread({
         // with the real DB row. If realtime hasn't arrived yet, at least
         // flip status to 'sent' so the UI stops showing "sending".
         onUpdateMessage(tempId, confirmedSendUpdate(payload));
+        if (conversation.status === "closed") onRefresh?.();
       } catch (err) {
         console.error("Failed to send message:", err);
         const reason = err instanceof Error ? err.message : t("networkError");
@@ -657,7 +658,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText]
+    [conversation, onNewMessage, onUpdateMessage, onRefresh, t, signOutgoingText]
   );
 
   const handleSendMedia = useCallback(
@@ -715,6 +716,7 @@ export function MessageThread({
         }
 
         onUpdateMessage(tempId, confirmedSendUpdate(data));
+        if (conversation.status === "closed") onRefresh?.();
         return true;
       } catch (err) {
         console.error("Failed to send media:", err);
@@ -725,7 +727,7 @@ export function MessageThread({
         return false;
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText],
+    [conversation, onNewMessage, onUpdateMessage, onRefresh, t, signOutgoingText],
   );
 
   const handleSendInteractive = useCallback(
@@ -771,6 +773,7 @@ export function MessageThread({
         }
 
         onUpdateMessage(tempId, confirmedSendUpdate(data));
+        if (conversation.status === "closed") onRefresh?.();
       } catch (err) {
         console.error("Failed to send interactive message:", err);
         const reason = err instanceof Error ? err.message : t("networkError");
@@ -778,7 +781,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t, signOutgoingText],
+    [conversation, onNewMessage, onUpdateMessage, onRefresh, t, signOutgoingText],
   );
 
   const handleStatusChange = useCallback(
@@ -873,6 +876,7 @@ export function MessageThread({
         }
 
         onUpdateMessage(tempId, confirmedSendUpdate(payload));
+        if (conversation.status === "closed") onRefresh?.();
       } catch (err) {
         console.error("Failed to send template:", err);
         const reason = err instanceof Error ? err.message : t("networkError");
@@ -880,7 +884,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage, t],
+    [conversation, onNewMessage, onUpdateMessage, onRefresh, t],
   );
 
   // Build a quick id → Message map so reply quotes can be rendered without
@@ -1039,7 +1043,7 @@ export function MessageThread({
     (s) => s.value === conversation.status
   );
   const assignedAgentId = conversation.assigned_agent_id ?? null;
-  const canClaim = accountRole === "agent" && conversation.team_queue_enabled && !assignedAgentId && conversation.status !== "closed";
+  const canClaim = (accountRole === "agent" || accountRole === "admin" || accountRole === "owner") && conversation.team_queue_enabled && !assignedAgentId && conversation.status !== "closed";
   const currentAssignee = profiles.find((p) => p.user_id === assignedAgentId);
   const assignLabel = assignedAgentId
     ? (currentAssignee?.full_name ?? t("assigned"))
@@ -1361,6 +1365,9 @@ export function MessageThread({
         }}
       />
 
+      {conversation.status === "closed" && accountRole && accountRole !== "viewer" && (
+        <p className="border-t bg-muted px-4 py-2 text-sm">{t("closedSendHint")}</p>
+      )}
       {/* Composer */}
       {canClaim ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card p-4">

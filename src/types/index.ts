@@ -219,6 +219,7 @@ export interface Notification {
   contact_id?: string;
   /** Who triggered it. Null when an automation/system assigned it. */
   actor_user_id?: string;
+  oversight_assignee_name?: string | null;
   assignment_origin?: 'ai' | 'manual' | null;
   contact_name?: string | null;
   actor_name?: string | null;

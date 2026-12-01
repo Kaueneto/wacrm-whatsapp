@@ -244,6 +244,16 @@ export async function sendMessageToConversation(
     throw new SendMessageError('claim_required', 'Assuma este atendimento antes de enviar mensagens.', 409);
   }
 
+  const reopenClosedAt = senderId && conversation.status === 'closed' ? conversation.closed_at : null;
+  if (reopenClosedAt && conversation.team_id && conversation.assigned_agent_id !== senderId) {
+    const { data: eligible, error } = await db.rpc('is_team_assignee', {
+      target_team: conversation.team_id, target_account: accountId, target_user: senderId,
+    });
+    if (error || !eligible) {
+      throw new SendMessageError('claim_required', 'Transfira o atendimento para sua equipe antes de reabrir.', 409);
+    }
+  }
+
   const contact = conversation.contact;
 
   // A contact is addressable by phone number OR by business-scoped user
@@ -502,6 +512,7 @@ export async function sendMessageToConversation(
       conversation_id: conversationId,
       sender_type: 'agent',
       sender_id: senderId ?? null,
+      ...(reopenClosedAt && { reopen_closed_at: reopenClosedAt }),
       content_type: messageType,
       content_text: persistedText,
       media_url:

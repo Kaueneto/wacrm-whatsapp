@@ -149,6 +149,7 @@ describe('support team authorization in PostgreSQL', () => {
     await db.exec(readFileSync('supabase/migrations/090_assignment_notification_context.sql', 'utf8'));
     await db.exec(readFileSync('supabase/migrations/091_preserve_ai_handoff_team_queue.sql', 'utf8'));
     await db.exec(readFileSync('supabase/migrations/104_team_self_service_queue.sql', 'utf8'));
+    await db.exec(readFileSync('supabase/migrations/130_admin_attendance.sql', 'utf8'));
     expect((await db.query('select node_type from flow_nodes')).rows).toEqual([{ node_type: 'http_fetch' }]);
   }, 30000);
   beforeEach(async () => {
@@ -175,10 +176,28 @@ describe('support team authorization in PostgreSQL', () => {
     await db.close();
   });
 
+  it.each(['owner', 'admin'])('lets a %s claim outside team membership, transfer, and reopen on a sent reply', async (role) => {
+    await db.query('update profiles set account_role = $1 where user_id = $2', [role, admin]);
+    await db.query('select route_support_conversation($1,$2,$3,null,$4)', [account, id(41), team, 'team_queue']);
+    await asUser(admin);
+    await db.query('select claim_team_conversation($1)', [conversation]);
+    await db.query("update conversations set assigned_agent_id = $1, status = 'closed', closed_at = now() where id = $2", [agent, conversation]);
+    const send = (message: string, delay: string) => db.query(
+      "insert into messages(id,conversation_id,sender_type,sender_id,status,reopen_closed_at) select $1,id,'agent',$2,'sent', closed_at - $4::interval from conversations where id = $3",
+      [message, admin, conversation, delay],
+    );
+    await send(id(90), '1 hour');
+    expect((await db.query("select status from conversations where id = $1", [conversation])).rows).toEqual([{ status: "closed" }]);
+    await send(id(91), '0 seconds');
+    expect((await db.query('select team_id, assigned_agent_id, status, ai_autoreply_disabled from conversations where id = $1', [conversation])).rows)
+      .toEqual([{ team_id: team, assigned_agent_id: admin, status: 'open', ai_autoreply_disabled: true }]);
+  });
+
   it('hands a flow to AI and then distributes to a human within the selected team exactly once', async () => {
     await db.exec(`update conversations set assigned_agent_id = null where id = '${conversation}'; insert into ai_configs values ('${account}', true, 'encrypted-key');`);
     await db.query('update contacts set name = $1 where id = $2', ['Cliente X', id(41)]);
     await db.query('delete from notifications where conversation_id = $1', [conversation]);
+    await db.query('update profiles set full_name = $1 where user_id = $2', ['Ana', agent]);
     const context = { kind: 'flow', handoff_mode: 'round_robin', note: 'Financeiro', instructions: 'Sem descontos.' };
     expect((await db.query('select start_flow_ai($1,$2,$3,$4::jsonb) as active', [account, conversation, team, JSON.stringify(context)])).rows).toEqual([{ active: true }]);
     expect(await rows(`select team_id, assigned_agent_id, ai_reply_count, ai_autoreply_disabled from conversations where id = '${conversation}'`)).toEqual([{ team_id: team, assigned_agent_id: null, ai_reply_count: 0, ai_autoreply_disabled: false }]);
@@ -187,9 +206,12 @@ describe('support team authorization in PostgreSQL', () => {
     expect((await db.query('select finish_flow_ai($1,$2,$3) as transferred', [account, conversation, 'duplicate'])).rows).toEqual([{ transferred: false }]);
     expect(await rows(`select ai_handoff_summary from conversations where id = '${conversation}'`)).toEqual([{ ai_handoff_summary: 'Cliente pede retirada de juros.\nFinanceiro' }]);
     expect((await db.query(
-      'select user_id, assignment_origin, contact_name from notifications where conversation_id = $1',
+      'select user_id, assignment_origin, contact_name, oversight_assignee_name from notifications where conversation_id = $1 order by user_id',
       [conversation],
-    )).rows).toEqual([{ user_id: agent, assignment_origin: 'ai', contact_name: 'Cliente X' }]);
+    )).rows).toEqual([
+      { user_id: admin, assignment_origin: 'ai', contact_name: 'Cliente X', oversight_assignee_name: 'Ana' },
+      { user_id: agent, assignment_origin: 'ai', contact_name: 'Cliente X', oversight_assignee_name: null },
+    ]);
   });
 
   it('records the AI origin only for the handoff, preserving subsequent assignments and the human owner', async () => {
@@ -217,7 +239,7 @@ describe('support team authorization in PostgreSQL', () => {
       { user_id: agent, assignment_origin: 'manual', contact_name: '+5562999999999', actor_name: 'Supervisora' },
     ]));
     expect((await db.query('select id from notifications where conversation_id = $1', [conversation])).rows)
-      .toHaveLength(3);
+      .toHaveLength(6);
   });
 
   it('keeps AI failures in the same team queue when nobody is online, and rejects foreign teams', async () => {

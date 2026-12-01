@@ -112,7 +112,7 @@ export function TeamRoutingDialog({
   const eligible = members.filter(
     (member) =>
       ['owner', 'admin', 'supervisor', 'agent'].includes(member.role) &&
-      (!teamId ||
+      (!teamId || member.role === 'admin' || member.role === 'owner' ||
         links.some(
           (link) => link.team_id === teamId && link.user_id === member.user_id
         ))

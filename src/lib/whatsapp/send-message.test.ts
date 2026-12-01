@@ -299,6 +299,17 @@ describe('customer service window enforcement', () => {
     },
   );
 
+  it('reopens only the observed closure for an identified inbox sender', async () => {
+    const captured: CapturedWrites = {};
+    const closedAt = '2026-01-01T10:00:00.123456Z';
+    const db = sendPathDb([TEMPLATE_ROW], captured, undefined, { status: 'closed', closed_at: closedAt });
+    const params = { conversationId: 'cv-1', messageType: 'template', templateName: 'order_update' };
+    await sendMessageToConversation(db, 'acct-1', { ...params, senderId: 'admin' });
+    expect(captured.message).toMatchObject({ sender_id: 'admin', reopen_closed_at: closedAt });
+    await sendMessageToConversation(db, 'acct-1', params);
+    expect(captured.message).not.toHaveProperty('reopen_closed_at');
+  });
+
   it('allows an approved template to initiate contact without opening a free-form window', async () => {
     const captured: CapturedWrites = {};
     const db = sendPathDb([TEMPLATE_ROW], captured, undefined, { last_inbound_at: null });

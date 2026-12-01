@@ -28,6 +28,11 @@ describe('assignment notification attribution', () => {
       notificationText({ ...notification, assignment_origin: 'ai' }, {}, t).body
     ).toBe('A IA encaminhou a conversa com Cliente teste para você.');
   });
+  it('shows the responsible attendant in the administrative AI notification', () => {
+    expect(notificationText({
+      ...notification, assignment_origin: 'ai', oversight_assignee_name: 'Ana',
+    }, {}, t).body).toBe('A IA encaminhou o atendimento de Cliente teste para Ana.');
+  });
   it('preserves manual actor names for older notifications', () => {
     expect(
       notificationText(

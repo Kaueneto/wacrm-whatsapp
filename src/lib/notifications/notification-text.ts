@@ -9,6 +9,7 @@ export function notificationText(
     | 'title'
     | 'body'
     | 'assignment_origin'
+    | 'oversight_assignee_name'
     | 'actor_user_id'
     | 'actor_name'
     | 'contact_name'
@@ -21,6 +22,15 @@ export function notificationText(
   }
   const contact =
     notification.contact_name || names.contact || t('unknownContact');
+  const assignee = notification.oversight_assignee_name;
+  if (assignee) {
+    const values = { contact, assignee, actor: notification.actor_name || names.actor || t('unknownActor') };
+    if (notification.assignment_origin === 'ai') return { title: t('aiAssignedTitle'), body: t('adminAiBody', values) };
+    if (notification.assignment_origin === 'manual' || notification.actor_user_id) {
+      return { title: t('assignedTitle'), body: t('adminManualBody', values) };
+    }
+    return { title: t('automaticAssignedTitle'), body: t('adminAutomaticBody', values) };
+  }
   if (notification.assignment_origin === 'ai') {
     return {
       title: t('aiAssignedTitle'),

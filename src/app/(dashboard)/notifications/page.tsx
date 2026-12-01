@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
 import { Bell, CheckCheck, Loader2, UserPlus } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -285,14 +285,13 @@ export default function NotificationsPage() {
                       )}
                     </div>
                     {copy.body && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p className="mt-0.5 break-words text-xs text-muted-foreground">
                         {copy.body}
                       </p>
                     )}
                     <p className="mt-1 text-[11px] text-muted-foreground/70">
-                      {formatDistanceToNow(new Date(n.created_at), {
+                      {format(new Date(n.created_at), "Pp", {
                         locale: dateLocale,
-                        addSuffix: true,
                       })}
                     </p>
                   </div>
