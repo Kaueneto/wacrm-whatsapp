@@ -10,7 +10,7 @@ interface Fiber {
   path: string;
   point: (t: number) => Point;
   routeTo: (t: number) => Point[];
-  segmentTo: (t: number) => Point[];
+  segmentTo: (t: number, junctions?: Set<number>) => Point[];
 }
 
 const cache = new WeakMap<PortfolioTreeCurve, Fiber[]>();
@@ -86,11 +86,16 @@ export function portfolioTreeFilaments(curve: PortfolioTreeCurve): Fiber[] {
         y: center.y + Math.cos(angle) * offset,
       };
     };
-    const segmentTo = (t: number) => {
+    const segmentTo = (t: number, junctions?: Set<number>) => {
       const steps = Math.max(2, Math.ceil((curve.length * t) / 5));
-      return Array.from({ length: steps + 1 }, (_, i) =>
-        point((t * i) / steps)
+      const samples = Array.from(
+        { length: steps + 1 },
+        (_, i) => (t * i) / steps
       );
+      if (!junctions?.size) return samples.map(point);
+      return [...new Set([...samples, ...junctions])]
+        .sort((a, b) => a - b)
+        .map(point);
     };
     const routeTo = (t: number): Point[] => [
       ...(parent ? parent.routeTo(curve.attachT) : []),
@@ -121,6 +126,7 @@ export function portfolioTreeFilaments(curve: PortfolioTreeCurve): Fiber[] {
 /** Each shared strand is emitted once, until its furthest visible child. */
 export function portfolioTreeFiberSegments(curves: PortfolioTreeCurve[]) {
   const spans = new Map<Fiber, number>();
+  const junctions = new Map<Fiber, Set<number>>();
   for (const curve of curves) {
     for (const terminal of portfolioTreeFilaments(curve)) {
       let fiber: Fiber | null = terminal,
@@ -130,14 +136,20 @@ export function portfolioTreeFiberSegments(curves: PortfolioTreeCurve[]) {
         spans.set(fiber, end);
         end = fiber.attachT;
         fiber = fiber.parent;
+        if (fiber) {
+          const points = junctions.get(fiber) ?? new Set<number>();
+          points.add(end);
+          junctions.set(fiber, points);
+        }
       }
     }
   }
   return [...spans].map(([fiber, end]) => ({
     path: fiber
-      .segmentTo(end)
+      .segmentTo(end, junctions.get(fiber))
       .map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`)
       .join(' '),
     neutral: fiber.neutral,
+    trunk: fiber.curve === portfolioTreeTrunk,
   }));
 }

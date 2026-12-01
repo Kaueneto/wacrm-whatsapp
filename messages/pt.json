@@ -142,6 +142,11 @@
   },
   "Dashboard": {
     "performance": {
+      "lowerIsBetter": "Menor é melhor",
+      "reopenWindow": "Somente encerramentos com 24h completas de observação.",
+      "analyzedSamples": "{count, plural, one {# caso analisado} other {# casos analisados}}",
+      "leading": "Na liderança",
+      "tiedLead": "Empatadas em 1º",
       "respondedHint": "Conta respostas em conversas abertas, pendentes ou fechadas; não exige conclusão.",
       "closureHint": "Conta quem encerrou, com autoria registrada. O histórico anterior à ativação não tem autoria comprovada.",
       "title": "Desempenho das equipes",
@@ -172,6 +177,9 @@
       "unassignedClosures": "{count, plural, one {# encerrado sem responsável: incluído no total da equipe.} other {# encerrados sem responsável: incluídos no total da equipe.}}",
       "definitions": "Como os indicadores são calculados",
       "metrics": {
+        "firstResponseMinutes": "Primeira resposta (mediana)",
+        "closureMinutes": "Tempo até encerramento (mediana)",
+        "reopenRate": "Reabertura em 24h",
         "attended": "Conversas respondidas",
         "closedBy": "Encerramentos realizados",
         "messages": "Mensagens enviadas",
@@ -180,6 +188,9 @@
         "medianMinutes": "Tempo mediano de resposta"
       },
       "definitionLabels": {
+        "firstResponseMinutes": "Primeira resposta (mediana)",
+        "closureMinutes": "Tempo até encerramento (mediana)",
+        "reopenRate": "Reabertura em 24h",
         "attended": "Conversas respondidas",
         "closedBy": "Encerramentos realizados",
         "messages": "Mensagens enviadas",
@@ -189,6 +200,9 @@
         "attribution": "Equipe e período"
       },
       "definitionsText": {
+        "firstResponseMinutes": "Tempo da primeira mensagem do cliente após o último encerramento até a primeira resposta humana enviada. Atribuído à equipe e ao autor da resposta; exclui IA, automações e envios com falha. Inclui tempo fora do expediente e apresenta a mediana dos ciclos com primeira resposta no período.",
+        "closureMinutes": "Tempo da abertura ou reabertura registrada até o encerramento humano registrado no período. Apresenta a mediana, inclui esperas e tempo fora do expediente. Ciclos sem abertura registrada não têm duração calculada. Encerrar não comprova resolução do problema.",
+        "reopenRate": "Percentual de encerramentos humanos do período seguidos de reabertura em até 24 horas. Só considera encerramentos com 24 horas completas de observação; os mais recentes ficam fora da amostra. Atribuído à equipe e ao autor do encerramento original. Reabertura pode representar uma nova demanda: é um sinal operacional, não uma nota de satisfação.",
         "closedBy": "Ações de encerramento com autoria registrada no histórico interno. Conta quem encerrou, mesmo que outra pessoa estivesse responsável. Reabrir não apaga o encerramento anterior. Automação e ações sem autor humano ficam fora deste ranking. Antes da ativação do histórico, a autoria não está disponível.",
         "attended": "Conversas diferentes com mensagem humana enviada no período. Inclui abertas, pendentes e fechadas: não exige encerramento. Uma conversa atendida por duas pessoas conta para ambas; o total da equipe conta essa conversa uma só vez.",
         "messages": "Mensagens humanas enviadas no período, incluindo complementos. IA, automações e envios com falha ficam fora. Mais mensagens não significam, por si só, melhor atendimento.",

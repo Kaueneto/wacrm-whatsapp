@@ -38,7 +38,9 @@ it('renders older RPC results without NaN or fabricated closure counts', () => {
     </NextIntlClientProvider>
   );
   expect(html).not.toContain('NaN');
-  expect(html).toContain('Sem dados');
+  expect(html).toContain('Na liderança');
+  expect(html).not.toContain('Maior quantidade aparece primeiro');
+  expect(html).toContain('role="combobox"');
   expect(html).toContain('não exige encerramento');
   expect(html).toContain('Conversas respondidas');
 });

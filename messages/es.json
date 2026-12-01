@@ -142,6 +142,11 @@
   },
   "Dashboard": {
     "performance": {
+      "lowerIsBetter": "Menor es mejor",
+      "reopenWindow": "Solo cierres con 24h completas de observación.",
+      "analyzedSamples": "{count, plural, one {# caso analizado} other {# casos analizados}}",
+      "leading": "En cabeza",
+      "tiedLead": "Empatadas en 1.º",
       "respondedHint": "Cuenta respuestas en conversaciones abiertas, pendientes o cerradas; no exige finalización.",
       "closureHint": "Cuenta al autor registrado del cierre. El historial previo a la activación no tiene autoría comprobada.",
       "title": "Desempeño de los equipos",
@@ -172,6 +177,9 @@
       "unassignedClosures": "{count, plural, one {# conversación cerrada sin responsable incluida en el total.} other {# conversaciones cerradas sin responsable incluidas en el total.}}",
       "definitions": "Cómo se calculan los indicadores",
       "metrics": {
+        "firstResponseMinutes": "Primera respuesta (mediana)",
+        "closureMinutes": "Tiempo hasta cierre (mediana)",
+        "reopenRate": "Reapertura en 24h",
         "attended": "Conversaciones respondidas",
         "closedBy": "Cierres realizados",
         "messages": "Mensajes enviados",
@@ -180,6 +188,9 @@
         "medianMinutes": "Mediana de respuesta"
       },
       "definitionLabels": {
+        "firstResponseMinutes": "Primera respuesta (mediana)",
+        "closureMinutes": "Tiempo hasta cierre (mediana)",
+        "reopenRate": "Reapertura en 24h",
         "attended": "Conversaciones respondidas",
         "closedBy": "Cierres realizados",
         "messages": "Mensajes enviados",
@@ -189,6 +200,9 @@
         "attribution": "Equipo y período"
       },
       "definitionsText": {
+        "firstResponseMinutes": "Mediana desde el primer mensaje del cliente después del último cierre hasta la primera respuesta humana enviada en los ciclos respondidos por primera vez en el período. Atribuida al equipo y autor de la respuesta. Incluye horas no laborables; excluye IA, automatizaciones y envíos fallidos.",
+        "closureMinutes": "Mediana desde la apertura o reapertura registrada hasta el cierre humano del período, incluyendo esperas y horas no laborables. Excluye ciclos sin inicio registrado. El cierre no demuestra resolución.",
+        "reopenRate": "Porcentaje de cierres humanos del período con reapertura en 24 horas. Solo incluye cierres con 24 horas completas de observación. Atribuido al equipo y autor del cierre original. Una reapertura puede ser una nueva solicitud; es una señal operativa, no satisfacción.",
         "closedBy": "Acciones de cierre con autor registrado en el historial interno. Cuenta a quien cerró, aunque otra persona fuera responsable. Reabrir no borra cierres anteriores. Se excluyen automatizaciones y acciones sin autor humano. No hay autoría disponible antes de activar el historial.",
         "attended": "Conversaciones distintas con mensajes humanos enviados durante el período. Incluye abiertas, pendientes y cerradas: no exige cierre. Si dos personas atienden una conversación, cuenta para ambas; el total del equipo la cuenta una sola vez.",
         "messages": "Mensajes humanos enviados, incluidos complementos. Se excluyen IA, automatizaciones y envíos fallidos. Más mensajes no significan por sí solos mejor atención.",

@@ -299,7 +299,7 @@ export function MessageThread({
   }, [profilesVersion]);
 
   // 24-hour session timer
-  const sessionInfo = useMemo(() => {
+  const sessionInfo = (() => {
     // The conversation timestamp also covers inbound messages outside the
     // loaded page. Ignore messages from the previous thread while switching.
     const lastInboundAt = messages.reduce<string | null>((latest, message) => {
@@ -310,7 +310,10 @@ export function MessageThread({
 
     if (!lastInboundAt) return { expired: true, remaining: tTimer("noCustomerMessages") };
 
-    const { expired, remainingMs } = customerServiceWindow(lastInboundAt, now);
+    // Presence's `now` can lag a newly received message by up to 15s. Use
+    // the current clock for validation. Presence ticks still trigger renders
+    // so the window expires even when no new messages arrive.
+    const { expired, remainingMs } = customerServiceWindow(lastInboundAt);
 
     if (expired) {
       return { expired: true, remaining: tTimer("expired") };
@@ -323,7 +326,7 @@ export function MessageThread({
         : tTimer("xmRemaining", { minutes: Math.ceil(hoursLeft * 60) });
 
     return { expired, remaining };
-  }, [messages, conversation?.id, conversation?.last_inbound_at, now, tTimer]);
+  })();
 
   // Store latest callback in a ref so fetchMessages doesn't need to
   // depend on `onMessagesLoaded` — otherwise parent re-renders cause

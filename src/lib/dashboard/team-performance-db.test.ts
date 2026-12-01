@@ -28,13 +28,16 @@ beforeAll(async () => {
     readFileSync('supabase/migrations/123_team_performance.sql', 'utf8')
   );
   await db.exec(
-    `create table conversation_service_events(account_id uuid,team_id uuid,kind text,actor_user_id uuid,actor_name text,created_at timestamptz);`
+    `create table conversation_service_events(account_id uuid,team_id uuid,kind text,actor_user_id uuid,actor_name text,created_at timestamptz,conversation_id uuid,sequence bigint generated always as identity);`
   );
   await db.exec(
     readFileSync(
       'supabase/migrations/127_team_performance_closures.sql',
       'utf8'
     )
+  );
+  await db.exec(
+    readFileSync('supabase/migrations/129_team_efficiency_quality.sql', 'utf8')
   );
   for (const [account, team, user, name] of [
     [10, 101, 3, 'Agent 3'],
@@ -45,7 +48,7 @@ beforeAll(async () => {
     [11, 111, 9, 'Agent 9'],
   ] as const)
     await db.query(
-      "insert into conversation_service_events values($1,$2,'closed',$3,$4,now()-interval '2 days')",
+      "insert into conversation_service_events(account_id,team_id,kind,actor_user_id,actor_name,created_at) values($1,$2,'closed',$3,$4,now()-interval '2 days')",
       [id(account), id(team), user ? id(user) : null, name]
     );
   for (const [n, account, role] of [
@@ -294,4 +297,55 @@ it('counts actual closure authors and repeated cycles separately from current cl
     closedBy: 1,
     currentMember: false,
   });
+});
+
+it('measures the first response of each cycle, excluding older replies and follow-ups', async () => {
+  // Without a recorded closure, an earlier human response belongs to the same cycle.
+  expect(
+    (await load()).teams.find((t) => t.id === id(101))!.firstResponseSamples
+  ).toBe(0);
+  await db.exec('reset role; begin');
+  try {
+    await db.query(
+      "insert into conversation_service_events(account_id,team_id,kind,created_at,conversation_id) values($1,$2,'closed',now()-interval '4 days',$3)",
+      [id(10), id(101), id(501)]
+    );
+    const team = (await load()).teams.find((t) => t.id === id(101))!;
+    expect(team.firstResponseSamples).toBe(1);
+    expect(team.firstResponseMinutes).toBeCloseTo(10);
+    expect(team.replySamples).toBe(2);
+    expect(
+      team.members.find((m) => m.userId === id(4))!.firstResponseMinutes
+    ).toBeNull();
+  } finally {
+    await db.exec('reset role; rollback');
+  }
+});
+
+it('measures recorded cycles and attributes mature reopening rates to the original closer', async () => {
+  await db.exec('reset role; begin');
+  try {
+    await db.exec(`
+      insert into conversation_service_events(account_id,team_id,kind,actor_user_id,created_at,conversation_id) values
+      ('${id(10)}','${id(101)}','opened',null,now()-interval '4 days','${id(502)}'),
+      ('${id(10)}','${id(101)}','closed','${id(3)}',now()-interval '4 days'+interval '60 minutes','${id(502)}'),
+      ('${id(10)}','${id(102)}','reopened',null,now()-interval '4 days'+interval '120 minutes','${id(502)}'),
+      ('${id(10)}','${id(101)}','closed','${id(3)}',now()-interval '4 days'+interval '180 minutes','${id(502)}'),
+      ('${id(10)}','${id(101)}','closed','${id(3)}',now()-interval '1 hour','${id(502)}');
+    `);
+    const team = (await load()).teams.find((t) => t.id === id(101))!;
+    expect(team.closureSamples).toBe(2);
+    expect(team.closureMinutes).toBeCloseTo(60);
+    // Four older fixture closures + two complete cycles; recent closure is excluded.
+    expect(team.reopenSamples).toBe(6);
+    expect(team.reopened).toBe(1);
+    expect(team.reopenRate).toBeCloseTo(100 / 6);
+    const member = team.members.find((m) => m.userId === id(3))!;
+    expect(member.reopenSamples).toBe(4);
+    expect(member.reopenRate).toBe(25);
+    expect((await load(5)).teams[0].reopenSamples).toBe(0);
+    expect((await load(5)).teams[0].reopenRate).toBeNull();
+  } finally {
+    await db.exec('reset role; rollback');
+  }
 });

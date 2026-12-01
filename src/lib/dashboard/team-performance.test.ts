@@ -95,3 +95,23 @@ it('preserves a measured zero and fractional response times', () => {
   expect(performanceValue(0)).toBe(0);
   expect(performanceValue(1.25)).toBe(1.25);
 });
+
+it.each(['firstResponseMinutes', 'closureMinutes', 'reopenRate'] as const)(
+  'ranks lower %s first, preserves measured zero, and excludes missing observations',
+  (metric) => {
+    const rows = [
+      { ...row('Missing', 5, 1), [metric]: null },
+      { ...row('Higher', 1, 1), [metric]: 30 },
+      { ...row('Zero', 1, 1), [metric]: 0 },
+      { ...row('Tied', 1, 1), [metric]: 0 },
+      { ...row('Legacy', 20, 1) },
+    ];
+    expect(rankPerformance(rows, metric).map((r) => [r.name, r.rank])).toEqual([
+      ['Zero', 1],
+      ['Tied', 1],
+      ['Higher', 3],
+      ['Missing', null],
+      ['Legacy', null],
+    ]);
+  }
+);

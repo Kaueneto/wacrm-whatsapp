@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { BarChart3, Medal, RefreshCw, UsersRound } from 'lucide-react';
+import { BarChart3, Medal, RefreshCw, Trophy, UsersRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { browserTimeZone, type OverviewRange } from '@/lib/dashboard/overview';
 import {
+  isDurationMetric,
+  lowerIsBetter,
+  metricSamples,
   performanceMetrics,
   performanceValue,
   rankPerformance,
@@ -13,6 +16,7 @@ import {
   type TeamPerformance,
 } from '@/lib/dashboard/team-performance';
 import { Button } from '@/components/ui/button';
+import { MorphSelect } from '@/components/ui/morph-select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -112,13 +116,23 @@ export function TeamPerformanceView({
     1,
     ...teams.map((team) => performanceValue(team[metric]) ?? 0)
   );
+  const leaders = teams.filter(
+    (team) =>
+      team.rank === 1 &&
+      (lowerIsBetter(metric) || (performanceValue(team[metric]) ?? 0) > 0)
+  );
   const show = (value: unknown, criterion: PerformanceMetric = metric) => {
     const numeric = performanceValue(value);
     return numeric === null
-      ? t(criterion === 'medianMinutes' ? 'noSamples' : 'noMetric')
-      : criterion === 'medianMinutes'
+      ? t(lowerIsBetter(criterion) ? 'noSamples' : 'noMetric')
+      : isDurationMetric(criterion)
         ? duration(numeric)
-        : format.number(numeric);
+        : criterion === 'reopenRate'
+          ? format.number(numeric / 100, {
+              style: 'percent',
+              maximumFractionDigits: 1,
+            })
+          : format.number(numeric);
   };
   return (
     <Card
@@ -133,36 +147,23 @@ export function TeamPerformanceView({
               <BarChart3 className="text-primary size-4" />
               {t('title')}
             </CardTitle>
-            <p className="text-muted-foreground mt-2 text-sm">
-              {t(
-                data?.scope === 'member'
-                  ? 'memberScope'
-                  : data?.scope === 'department'
-                    ? 'departmentScope'
-                    : 'accountScope'
-              )}
-            </p>
           </div>
-          <label className="text-muted-foreground flex flex-col gap-1.5 text-xs">
-            {t('criterion')}
-            <select
-              aria-label={t('criterion')}
+          <div className="flex w-full flex-col gap-1.5 sm:w-auto">
+            <span className="text-muted-foreground text-xs">
+              {t('criterion')}
+            </span>
+            <MorphSelect
+              label={t('criterion')}
               value={metric}
-              onChange={(e) => setMetric(e.target.value as PerformanceMetric)}
-              className="border-input bg-background text-foreground h-9 max-w-full rounded-lg border px-3 text-sm"
-            >
-              {performanceMetrics.map((key) => (
-                <option key={key} value={key}>
-                  {t(`metrics.${key}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={setMetric}
+              options={performanceMetrics.map((key) => ({
+                value: key,
+                label: t(`metrics.${key}`),
+              }))}
+            />
+          </div>
         </div>
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <span>
-            {t(metric === 'medianMinutes' ? 'lowerBetter' : 'higherBetter')}
-          </span>
           {data && (
             <span>
               {format.dateTime(new Date(data.periodStart), {
@@ -179,12 +180,6 @@ export function TeamPerformanceView({
             </span>
           )}
         </div>
-        <p className="text-muted-foreground text-xs leading-relaxed">
-          <strong className="text-foreground font-medium">
-            {t(`metrics.${metric}`)}:{' '}
-          </strong>
-          {t(`definitionsText.${metric}`)}
-        </p>
       </CardHeader>
       <CardContent className="space-y-5">
         {failed && (
@@ -210,10 +205,19 @@ export function TeamPerformanceView({
           <div className="grid gap-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)]">
             <section className="min-w-0 space-y-3" aria-label={t('comparison')}>
               <div>
-                <h3 className="text-sm font-medium">{t('comparison')}</h3>
-                <p className="text-muted-foreground mt-1 text-xs">
+                <h3 className="text-sm font-medium">
                   {t(`metrics.${metric}`)}
-                </p>
+                </h3>
+                {lowerIsBetter(metric) && (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    {t('lowerIsBetter')}
+                  </p>
+                )}
+                {metric === 'reopenRate' && (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    {t('reopenWindow')}
+                  </p>
+                )}
               </div>
               <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
                 {teams.map((team) => (
@@ -223,9 +227,12 @@ export function TeamPerformanceView({
                     aria-pressed={selected?.id === team.id}
                     onClick={() => setSelectedId(team.id)}
                     className={cn(
-                      'focus-visible:outline-ring w-full rounded-lg p-3 text-left transition-colors focus-visible:outline-2',
+                      'focus-visible:outline-ring w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-2',
+                      leaders.includes(team)
+                        ? 'border-primary/30 bg-primary/5'
+                        : 'border-transparent',
                       selected?.id === team.id
-                        ? 'bg-primary/10 ring-primary/30 ring-1'
+                        ? 'ring-primary/40 ring-2'
                         : 'bg-muted/35 hover:bg-muted/60'
                     )}
                   >
@@ -236,20 +243,36 @@ export function TeamPerformanceView({
                         </span>
                         <span className="font-medium">{team.name}</span>
                       </span>
-                      <span className="shrink-0 font-semibold tabular-nums">
+                      <span
+                        className={cn(
+                          'shrink-0 text-xl font-semibold tabular-nums',
+                          leaders.includes(team) && 'text-primary'
+                        )}
+                      >
                         {show(team[metric])}
                       </span>
                     </div>
-                    <div className="text-muted-foreground mt-1 text-xs">
-                      {team.department}
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-muted-foreground text-xs">
+                        {team.department}
+                      </span>
+                      {leaders.includes(team) && (
+                        <span className="text-primary inline-flex items-center gap-1 text-xs font-semibold">
+                          <Trophy className="size-3" aria-hidden="true" />
+                          {t(leaders.length > 1 ? 'tiedLead' : 'leading')}
+                        </span>
+                      )}
                     </div>
                     <div
                       aria-hidden="true"
-                      className="bg-muted mt-3 h-2 overflow-hidden rounded-full"
+                      className="bg-muted mt-3 h-2.5 overflow-hidden rounded-full"
                     >
                       <div
                         className={cn(
-                          'h-full rounded-full bg-gradient-to-r from-teal-600 to-cyan-400 motion-safe:transition-[width] motion-safe:duration-300',
+                          'h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300',
+                          leaders.includes(team)
+                            ? 'bg-primary'
+                            : 'bg-primary/35',
                           performanceValue(team[metric]) === null && 'opacity-0'
                         )}
                         style={{
@@ -257,9 +280,11 @@ export function TeamPerformanceView({
                         }}
                       />
                     </div>
-                    {metric === 'medianMinutes' && (
+                    {metricSamples(team, metric) !== undefined && (
                       <p className="text-muted-foreground mt-1.5 text-xs">
-                        {t('samples', { count: team.replySamples })}
+                        {t('analyzedSamples', {
+                          count: metricSamples(team, metric) ?? 0,
+                        })}
                       </p>
                     )}
                   </button>
@@ -274,40 +299,16 @@ export function TeamPerformanceView({
                       <Medal className="text-primary size-4" />
                       {t('ranking')} · {selected.name}
                     </h3>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {t('rankingHint')}
-                    </p>
                   </div>
                   {mine && (
                     <p className="bg-primary/10 text-primary rounded-lg px-3 py-2 text-sm font-medium">
                       {mine.rank === null
                         ? t(
-                            metric === 'medianMinutes'
-                              ? 'yourNoSamples'
-                              : 'noMetric'
+                            lowerIsBetter(metric) ? 'yourNoSamples' : 'noMetric'
                           )
                         : t('yourPosition', { rank: mine.rank })}
                     </p>
                   )}
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {(
-                    [
-                      'attended',
-                      'messages',
-                      'closedBy',
-                      'replySamples',
-                    ] as const
-                  ).map((key) => (
-                    <div key={key} className="bg-muted/40 rounded-lg p-3">
-                      <p className="text-muted-foreground text-[11px]">
-                        {t(`metrics.${key}`)}
-                      </p>
-                      <p className="mt-1 text-lg font-semibold tabular-nums">
-                        {show(selected[key], key)}
-                      </p>
-                    </div>
-                  ))}
                 </div>
                 <Table>
                   <TableHeader>
@@ -321,7 +322,7 @@ export function TeamPerformanceView({
                           {t(`metrics.${metric}`)}
                         </span>
                         <span className="sm:hidden">
-                          {t(metric === 'medianMinutes' ? 'time' : 'value')}
+                          {t(isDurationMetric(metric) ? 'time' : 'value')}
                         </span>
                       </TableHead>
                     </TableRow>
@@ -338,7 +339,8 @@ export function TeamPerformanceView({
                           <span
                             className={cn(
                               'inline-flex size-7 items-center justify-center rounded-full',
-                              member.rank === 1 && member[metric] !== 0
+                              member.rank === 1 &&
+                                (lowerIsBetter(metric) || member[metric] !== 0)
                                 ? 'bg-amber-400/15 text-amber-600 dark:text-amber-300'
                                 : 'text-muted-foreground'
                             )}
@@ -377,9 +379,11 @@ export function TeamPerformanceView({
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           <p className="font-medium">{show(member[metric])}</p>
-                          {metric === 'medianMinutes' && (
+                          {metricSamples(member, metric) !== undefined && (
                             <p className="text-muted-foreground mt-1 text-xs">
-                              {t('samples', { count: member.replySamples })}
+                              {t('analyzedSamples', {
+                                count: metricSamples(member, metric) ?? 0,
+                              })}
                             </p>
                           )}
                         </TableCell>
@@ -412,6 +416,9 @@ export function TeamPerformanceView({
                 'messages',
                 'replySamples',
                 'medianMinutes',
+                'firstResponseMinutes',
+                'closureMinutes',
+                'reopenRate',
                 'closed',
                 'closedBy',
                 'attribution',

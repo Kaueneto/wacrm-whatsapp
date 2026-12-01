@@ -7,6 +7,13 @@ export interface PerformanceMetrics {
   medianMinutes: number | null;
   closed: number;
   closedBy: number;
+  firstResponseMinutes?: number | null;
+  firstResponseSamples?: number;
+  closureMinutes?: number | null;
+  closureSamples?: number;
+  reopenRate?: number | null;
+  reopenSamples?: number;
+  reopened?: number;
 }
 export interface PerformanceMember extends PerformanceMetrics {
   userId: string;
@@ -37,8 +44,32 @@ export const performanceMetrics = [
   'closed',
   'closedBy',
   'medianMinutes',
+  'firstResponseMinutes',
+  'closureMinutes',
+  'reopenRate',
 ] as const;
 export type PerformanceMetric = (typeof performanceMetrics)[number];
+
+export function isDurationMetric(metric: PerformanceMetric) {
+  return ['medianMinutes', 'firstResponseMinutes', 'closureMinutes'].includes(
+    metric
+  );
+}
+
+export function lowerIsBetter(metric: PerformanceMetric) {
+  return isDurationMetric(metric) || metric === 'reopenRate';
+}
+
+export function metricSamples(
+  row: PerformanceMetrics,
+  metric: PerformanceMetric
+) {
+  if (metric === 'medianMinutes') return row.replySamples;
+  if (metric === 'firstResponseMinutes') return row.firstResponseSamples;
+  if (metric === 'closureMinutes') return row.closureSamples;
+  if (metric === 'reopenRate') return row.reopenSamples;
+  return undefined;
+}
 
 /** Older RPC versions can omit a metric; absence must not become zero or NaN. */
 export function performanceValue(value: unknown): number | null {
@@ -55,7 +86,7 @@ export function rankPerformance<T extends PerformanceMetrics>(
       bv = performanceValue(b[metric]);
     if (av === null) return bv === null ? 0 : 1;
     if (bv === null) return -1;
-    return metric === 'medianMinutes' ? av - bv : bv - av;
+    return lowerIsBetter(metric) ? av - bv : bv - av;
   });
   let rank: number | null = null;
   return sorted.map((row, index) => {

@@ -200,7 +200,7 @@
 }
 .portfolio-tree-trunk-pulse {
   animation: portfolio-tree-trunk-pulse var(--trunk-duration, 740ms)
-    cubic-bezier(0.18, 0.7, 0.35, 1) var(--trunk-delay, 0ms) both;
+    cubic-bezier(0.35, 0.2, 0.65, 0.85) var(--trunk-delay, 0ms) both;
 }
 @keyframes portfolio-tree-trunk-pulse {
   0% {
@@ -211,21 +211,21 @@
   }
 }
 .portfolio-tree-energy {
-  animation: portfolio-tree-energy 1.9s linear both;
+  animation: portfolio-tree-energy var(--beam-duration) linear both;
 }
 @keyframes portfolio-tree-energy {
   0% {
-    stroke-dashoffset: calc(var(--beam-half) + 0.15px);
+    stroke-dashoffset: var(--beam-half);
     opacity: 0;
   }
   8% {
     opacity: 1;
   }
-  88% {
+  92% {
     opacity: 1;
   }
   100% {
-    stroke-dashoffset: calc(var(--beam-half) - 1.15px);
+    stroke-dashoffset: calc(var(--beam-half) - 1.08px);
     opacity: 0;
   }
 }

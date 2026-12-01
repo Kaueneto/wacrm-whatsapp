@@ -140,6 +140,25 @@ describe('portfolio tree interpretation', () => {
       }
     }
   });
+  it('includes every visible branch attachment in its shared trunk stroke', () => {
+    const branches = Array.from({ length: 8 }, (_, i) =>
+      portfolioTreeBranch(i, 0.7, 8)
+    );
+    const trunks = portfolioTreeFiberSegments(branches).filter(
+      (fiber) => fiber.trunk
+    );
+    for (const branch of branches) {
+      for (const fiber of portfolioTreeFilaments(branch)) {
+        const root = fiber.parent!.point(0);
+        const joint = fiber.point(0);
+        const strokes = trunks.filter(({ path }) =>
+          path.startsWith(`M ${root.x} ${root.y} L `)
+        );
+        expect(strokes).toHaveLength(1);
+        expect(strokes[0].path).toContain(`L ${joint.x} ${joint.y}`);
+      }
+    }
+  });
   it('emits shared root strands only once when render inputs repeat', () => {
     const crown = portfolioTreeCrown(
       portfolioTreeBranch(0, 0.7, 3),

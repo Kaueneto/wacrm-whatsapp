@@ -1,9 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { customerServiceWindow, CUSTOMER_SERVICE_WINDOW_MS } from './customer-service-window';
 
 const NOW = Date.parse('2026-11-27T17:00:00Z');
 
 describe('customer service window', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('uses the current clock when a customer replies between presence ticks', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const presenceTick = Date.now();
+
+    for (const elapsed of [1_000, 8_000, 14_999]) {
+      vi.setSystemTime(presenceTick + elapsed);
+      const reply = new Date().toISOString();
+      expect(customerServiceWindow(reply)).toEqual({
+        expired: false, remainingMs: CUSTOMER_SERVICE_WINDOW_MS,
+      });
+    }
+
+    // The same live-clock path must still close the window at its deadline.
+    const lastReply = new Date().toISOString();
+    vi.advanceTimersByTime(CUSTOMER_SERVICE_WINDOW_MS);
+    expect(customerServiceWindow(lastReply)).toEqual({ expired: true, remainingMs: 0 });
+  });
+
   it.each([null, undefined, '', 'invalid', new Date(NOW + 1000).toISOString()])(
     'keeps free-form messaging closed without a valid past inbound timestamp (%s)',
     (timestamp) => {

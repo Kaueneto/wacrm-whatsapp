@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -33,14 +34,30 @@ export function PortfolioTreePulse({
     () => true
   );
   const [cycle, setCycle] = useState(0);
-  useEffect(() => {
-    if (!enabled || reduced || !routes.length) return;
-    const timer = setInterval(() => setCycle((value) => value + 1), cycleMs);
-    return () => clearInterval(timer);
-  }, [enabled, reduced, routes.length]);
-  if (reduced || !routes.length) return null;
   const route = routes[cycle % routes.length];
+  const routeKey = route?.key;
+  const remaining = useRef(cycleMs);
+  useEffect(() => {
+    remaining.current = cycleMs;
+  }, [cycle, routeKey, reduced]);
+  useEffect(() => {
+    if (!enabled || reduced || !routeKey) return;
+    const start = performance.now();
+    const timer = window.setTimeout(
+      () => setCycle((value) => value + 1),
+      remaining.current
+    );
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current = Math.max(
+        0,
+        remaining.current - (performance.now() - start)
+      );
+    };
+  }, [cycle, routeKey, enabled, reduced]);
+  if (reduced || !route) return null;
   const playState = enabled ? 'running' : 'paused';
+  const branchLight = `color-mix(in srgb, ${route.color} 68%, white)`;
   const direction = {
     x: route.end.x - route.start.x,
     y: route.end.y - route.start.y,
@@ -60,6 +77,7 @@ export function PortfolioTreePulse({
       pointerEvents="none"
       aria-hidden="true"
       className="portfolio-tree-pulse"
+      style={{ '--beam-duration': `${cycleMs}ms` } as CSSProperties}
       data-pulse-route={route.key}
     >
       <defs>
@@ -71,6 +89,19 @@ export function PortfolioTreePulse({
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>
         <linearGradient
+          id={id + '-trunk-light'}
+          gradientUnits="userSpaceOnUse"
+          x1="0"
+          x2="0"
+          y1={route.start.y}
+          y2={route.joint.y}
+        >
+          <stop offset="0" stopColor="#d8f9ed" stopOpacity=".35" />
+          <stop offset=".25" stopColor="#d8f9ed" stopOpacity=".8" />
+          <stop offset=".65" stopColor="#d8f9ed" stopOpacity=".65" />
+          <stop offset="1" stopColor="#d8f9ed" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient
           id={id + '-beam'}
           gradientUnits="userSpaceOnUse"
           x1={route.start.x}
@@ -80,8 +111,8 @@ export function PortfolioTreePulse({
         >
           <stop offset="0" stopColor="#bfffe0" />
           <stop offset={Math.max(0, colorJoin - 0.04)} stopColor="#e5fff1" />
-          <stop offset={Math.min(1, colorJoin + 0.1)} stopColor={route.color} />
-          <stop offset="1" stopColor={route.color} />
+          <stop offset={Math.min(1, colorJoin + 0.1)} stopColor={branchLight} />
+          <stop offset="1" stopColor={branchLight} />
         </linearGradient>
         <mask
           id={id + '-flow-mask'}
@@ -160,7 +191,7 @@ export function PortfolioTreePulse({
               d={path}
               pathLength="1"
               fill="none"
-              stroke="#d8f9ed"
+              stroke={`url(#${id}-trunk-light)`}
               strokeWidth=".5"
               strokeLinecap="round"
               mask={`url(#${id}-trunk-mask-${index})`}

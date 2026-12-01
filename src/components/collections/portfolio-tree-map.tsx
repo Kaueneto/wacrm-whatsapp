@@ -147,40 +147,35 @@ const WorkFibers = memo(function WorkFibers({
       ...limbs,
       ...twigs.flatMap((twig) => [twig, ...twig.children]),
     ]);
+    const branchFibers = fibers.filter((fiber) => !fiber.trunk);
     return {
-      neutral: fibers
+      trunkHitArea: fibers
+        .filter((fiber) => fiber.trunk)
+        .map((fiber) => fiber.path)
+        .join(' '),
+      neutral: branchFibers
         .filter((fiber) => fiber.neutral)
         .map((fiber) => fiber.path)
         .join(' '),
-      colored: fibers.map((fiber) => fiber.path).join(' '),
-      body: limbs.map((limb) => limb.outline).join(' '),
+      colored: branchFibers.map((fiber) => fiber.path).join(' '),
+      body: [crown.stem?.outline, ...limbs.map((limb) => limb.outline)].join(
+        ' '
+      ),
     };
   }, [crown, twigs]);
-  const direction = { x: curve.end.x - 450, y: curve.end.y - 570 };
-  const join = Math.max(
-    0.08,
-    Math.min(
-      0.75,
-      ((curve.start.x - 450) * direction.x +
-        (curve.start.y - 570) * direction.y) /
-        (direction.x ** 2 + direction.y ** 2)
-    )
-  );
   return (
     <g>
       <defs>
         <linearGradient
           id={id}
-          x1="450"
-          y1="570"
+          x1={curve.start.x}
+          y1={curve.start.y}
           x2={curve.end.x}
           y2={curve.end.y}
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0" stopColor={trunkBase} stopOpacity="0" />
-          <stop offset={join * 0.4} stopColor={trunkBase} />
-          <stop offset={join} stopColor={startColor} />
-          <stop offset={Math.min(0.95, join + 0.18)} stopColor={endColor} />
+          <stop offset="0" stopColor={startColor} />
+          <stop offset=".25" stopColor={endColor} />
           <stop offset="1" stopColor={endColor} />
         </linearGradient>
         <linearGradient
@@ -196,6 +191,12 @@ const WorkFibers = memo(function WorkFibers({
         </linearGradient>
       </defs>
       <path d={drawing.body} fill="#65817b" opacity=".06" />
+      <path
+        d={drawing.trunkHitArea}
+        fill="none"
+        stroke="transparent"
+        strokeWidth=".7"
+      />
       <path
         d={drawing.neutral}
         fill="none"
@@ -256,6 +257,14 @@ export function PortfolioTreeMap({
     [projects, maxAmount]
   );
   const focused = branches.find((branch) => branch.project.key === selectedKey);
+  const trunkPath = useMemo(
+    () =>
+      portfolioTreeFiberSegments(branches.flatMap(({ crown }) => crown.limbs))
+        .filter((fiber) => fiber.trunk)
+        .map((fiber) => fiber.path)
+        .join(' '),
+    [branches]
+  );
   const pulseRoutes = portfolioTreePulseRoutes(
     branches
       .filter((branch) => !selectedKey || branch.project.key === selectedKey)
@@ -361,6 +370,18 @@ export function PortfolioTreeMap({
             <stop offset="0" stopColor="#123238" stopOpacity=".7" />
             <stop offset="1" stopColor="#071318" stopOpacity="0" />
           </radialGradient>
+          <linearGradient
+            id={id + '-trunk'}
+            x1="0"
+            y1="570"
+            x2="0"
+            y2="390"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0" stopColor={trunkBase} stopOpacity="0" />
+            <stop offset=".2" stopColor={mixColor(trunkBase, trunkTop, 0.2)} />
+            <stop offset="1" stopColor={trunkTop} />
+          </linearGradient>
         </defs>
         <rect width="900" height="650" fill="transparent" />
         <g
@@ -396,6 +417,16 @@ export function PortfolioTreeMap({
           >
             <StructuralCrown fadeId={id + '-structure-fade'} />
           </g>
+          <path
+            d={trunkPath}
+            stroke={`url(#${id}-trunk)`}
+            strokeWidth=".7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity=".9"
+            fill="none"
+            pointerEvents="none"
+          />
           {ordered.map(({ project, curve, crown, index, twigs }) => {
             const tone = portfolioTreeTone(project, maxAmount);
             const active = selectedKey === project.key;

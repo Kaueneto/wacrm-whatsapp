@@ -142,6 +142,11 @@
   },
   "Dashboard": {
     "performance": {
+      "lowerIsBetter": "Lower is better",
+      "reopenWindow": "Only closures with a full 24h observation window.",
+      "analyzedSamples": "{count, plural, one {# case analyzed} other {# cases analyzed}}",
+      "leading": "In the lead",
+      "tiedLead": "Tied for 1st",
       "respondedHint": "Counts replies in open, pending or closed conversations; completion is not required.",
       "closureHint": "Counts the recorded closer. History from before activation has no verified closure author.",
       "title": "Team performance",
@@ -172,6 +177,9 @@
       "unassignedClosures": "{count, plural, one {# closed conversation without an assignee is included in the team total.} other {# closed conversations without an assignee are included in the team total.}}",
       "definitions": "How these metrics are calculated",
       "metrics": {
+        "firstResponseMinutes": "First response (median)",
+        "closureMinutes": "Time to closure (median)",
+        "reopenRate": "Reopened within 24h",
         "attended": "Conversations answered",
         "closedBy": "Closures performed",
         "messages": "Messages sent",
@@ -180,6 +188,9 @@
         "medianMinutes": "Median response time"
       },
       "definitionLabels": {
+        "firstResponseMinutes": "First response (median)",
+        "closureMinutes": "Time to closure (median)",
+        "reopenRate": "Reopened within 24h",
         "attended": "Conversations answered",
         "closedBy": "Closures performed",
         "messages": "Messages sent",
@@ -189,6 +200,9 @@
         "attribution": "Team and period"
       },
       "definitionsText": {
+        "firstResponseMinutes": "Median time from the first customer message after the last closure to the first successful human reply in cycles first answered in this period. Attributed to the replying team and author. Includes non-business hours; excludes AI, automation and failed sends.",
+        "closureMinutes": "Median time from a recorded opening or reopening to a human closure in the period, including waiting and non-business hours. Cycles without a recorded start are excluded. Closure does not prove resolution.",
+        "reopenRate": "Percentage of human closures in this period followed by reopening within 24 hours. Only closures with a complete 24-hour observation window are included. Attributed to the original closing team and author. Reopening may be a new request; this is an operational signal, not customer satisfaction.",
         "closedBy": "Closure actions with an author recorded in the internal history. Counts the person who closed it, even when someone else was assigned. Reopening does not erase earlier closures. Automation and actions without a human author are excluded. Authorship before history activation is unavailable.",
         "attended": "Distinct conversations with a human message sent during the period. Includes open, pending and closed conversations: closure is not required. A conversation handled by two people counts for both; the team total counts it only once.",
         "messages": "Human messages sent during the period, including follow-ups. AI, automations and failed sends are excluded. More messages alone do not mean better service.",
