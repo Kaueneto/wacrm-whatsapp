@@ -177,21 +177,18 @@
   animation: portfolio-tree-energy 1.9s linear both;
 }
 @keyframes portfolio-tree-energy {
-  0%,
-  44% {
-    stroke-dashoffset: 0.025;
+  0% {
+    stroke-dashoffset: calc(var(--beam-half) + 0.15);
     opacity: 0;
   }
-  48% {
-    stroke-dashoffset: 0;
-    opacity: 0.95;
+  8% {
+    opacity: 1;
   }
-  87% {
-    opacity: 0.85;
+  88% {
+    opacity: 1;
   }
-  96%,
   100% {
-    stroke-dashoffset: -1.03;
+    stroke-dashoffset: calc(var(--beam-half) - 1.15);
     opacity: 0;
   }
 }
