@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
 
 import type { TreePulseRoute } from '@/lib/collections/tree-pulse';
-const cycleMs = 3400;
+const cycleMs = 2200;
 const mediaQuery = '(prefers-reduced-motion: reduce)';
 const subscribeMotion = (listener: () => void) => {
   const media = window.matchMedia(mediaQuery);
@@ -45,6 +50,13 @@ export function PortfolioTreePulse({
       data-pulse-route={route.key}
     >
       <defs>
+        <linearGradient id={id + '-trunk-envelope'} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="white" stopOpacity="0" />
+          <stop offset=".22" stopColor="white" stopOpacity=".3" />
+          <stop offset=".55" stopColor="white" stopOpacity="1" />
+          <stop offset=".8" stopColor="white" stopOpacity=".45" />
+          <stop offset="1" stopColor="white" stopOpacity="0" />
+        </linearGradient>
         <linearGradient
           id={id + '-beam'}
           gradientUnits="userSpaceOnUse"
@@ -62,30 +74,45 @@ export function PortfolioTreePulse({
         </filter>
       </defs>
       {route.trunkPaths.map((path, index) => (
-        <g key={index}>
+        <g
+          key={index}
+          style={
+            {
+              '--trunk-duration': `${620 + ((index * 47 + cycle * 29) % 140)}ms`,
+              '--trunk-delay': `${(index * 61 + cycle * 23) % 180}ms`,
+              '--trunk-start': `${route.start.y + 48}px`,
+              '--trunk-end': `${route.joint.y - 54}px`,
+            } as CSSProperties
+          }
+        >
+          <defs>
+            <mask
+              id={`${id}-trunk-mask-${index}`}
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width="900"
+              height="650"
+            >
+              <rect
+                x="0"
+                y="-50"
+                width="900"
+                height="100"
+                fill={`url(#${id}-trunk-envelope)`}
+                className="portfolio-tree-trunk-pulse"
+                style={{ animationPlayState: playState }}
+              />
+            </mask>
+          </defs>
           <path
             d={path}
             pathLength="1"
             fill="none"
-            stroke="#bdf8df"
-            strokeWidth="1"
-            strokeOpacity=".4"
-            strokeLinecap="round"
-            strokeDasharray=".22 2"
-            filter={`url(#${id}-bloom)`}
-            className="portfolio-tree-trunk-pulse"
-            style={{ animationPlayState: playState }}
-          />
-          <path
-            d={path}
-            pathLength="1"
-            fill="none"
-            stroke="#e7fff4"
+            stroke="#d8f9ed"
             strokeWidth=".5"
             strokeLinecap="round"
-            strokeDasharray=".22 2"
-            className="portfolio-tree-trunk-pulse"
-            style={{ animationPlayState: playState }}
+            mask={`url(#${id}-trunk-mask-${index})`}
           />
         </g>
       ))}
