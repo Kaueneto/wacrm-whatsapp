@@ -43,6 +43,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # PageProps/RouteContext are generated files, absent on a fresh checkout.
+      - name: Generate route types
+        run: npx next typegen
+
       - name: Typecheck
         run: npm run typecheck
 
