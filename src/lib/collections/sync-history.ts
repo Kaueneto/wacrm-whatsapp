@@ -61,3 +61,33 @@ export const syncHistoryStates: Record<
     color: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
   },
 };
+
+/** Database versions may introduce states before every browser has updated. */
+export function syncHistoryStatus(state: string | null | undefined) {
+  if (state && Object.hasOwn(syncHistoryStates, state))
+    return syncHistoryStates[state as SyncHistoryRow['state']];
+  return {
+    label: 'Estado não reconhecido',
+    color: 'bg-muted text-muted-foreground',
+  };
+}
+
+export function formatSyncHistoryDate(
+  value: string | null | undefined,
+  timezone: string
+) {
+  if (!value || !Number.isFinite(Date.parse(value))) return '—';
+  const options: Intl.DateTimeFormatOptions = {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+    timeZone: timezone,
+  };
+  try {
+    return new Intl.DateTimeFormat('pt-BR', options).format(new Date(value));
+  } catch {
+    return new Intl.DateTimeFormat('pt-BR', {
+      ...options,
+      timeZone: 'America/Sao_Paulo',
+    }).format(new Date(value));
+  }
+}

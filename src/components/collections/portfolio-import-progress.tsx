@@ -14,6 +14,7 @@ const metricLabels: Record<keyof SyncMetrics, string> = {
   discoveryMs: 'Busca de contratos',
   reconciliationMs: 'Conciliação SQL',
   financialMs: 'Cálculos UAU',
+  attendanceMs: 'Histórico de atendimentos UAU',
   writeMs: 'Preparação no banco',
   applyMs: 'Aplicação completa',
 };
@@ -111,6 +112,15 @@ export function PortfolioImportProgress({ run }: { run: PortfolioRunStatus }) {
             : ''}
           Você pode fechar esta tela. A carteira só será substituída após a
           conclusão do lote completo.
+        </p>
+      )}
+      {current.state === 'queued' && (
+        <p className="mt-2 text-amber-700 dark:text-amber-300" role="status">
+          Nenhum contrato foi consultado nesta solicitação ainda. O total e o
+          progresso aparecem quando o serviço de importação assumir a execução.
+          {elapsed != null &&
+            elapsed >= 60_000 &&
+            ' A solicitação ainda não foi assumida; verifique se o serviço de importação está ativo e atualizado.'}
         </p>
       )}
       {Object.keys(current.metrics ?? {}).length > 0 && (

@@ -12,7 +12,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
-  syncHistoryStates,
+  syncHistoryStatus,
+  formatSyncHistoryDate,
   type SyncHistoryResponse,
 } from '@/lib/collections/sync-history';
 import { syncPhases } from '@/lib/collections/run-status';
@@ -66,13 +67,7 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
     };
   }, []);
   const format = (value: string | null) =>
-    value
-      ? new Intl.DateTimeFormat('pt-BR', {
-          dateStyle: 'short',
-          timeStyle: 'medium',
-          timeZone: timezone,
-        }).format(new Date(value))
-      : '—';
+    formatSyncHistoryDate(value, timezone);
   const movePage = (value: number) => {
     setPage(value);
     setData(undefined);
@@ -146,7 +141,7 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
           </thead>
           <tbody className="divide-border divide-y">
             {data?.executions.map((row) => {
-              const status = syncHistoryStates[row.state];
+              const status = syncHistoryStatus(row.state);
               return (
                 <tr key={row.id}>
                   <td className="px-5 py-3">
@@ -189,9 +184,11 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
                     </span>
                   </td>
                   <td className="px-5 py-3 tabular-nums">
-                    {row.total_contracts === null
+                    {row.total_contracts == null
                       ? '—'
-                      : row.total_contracts.toLocaleString('pt-BR')}
+                      : row.state === 'running'
+                        ? `${(row.prepared_contracts ?? 0).toLocaleString('pt-BR')} de ${row.total_contracts.toLocaleString('pt-BR')} preparados`
+                        : row.total_contracts.toLocaleString('pt-BR')}
                   </td>
                   <td className="min-w-56 px-5 py-3">
                     {row.phase && (
@@ -207,7 +204,7 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
                             <li key={attempt.attempt} className="max-w-md">
                               <p className="font-medium">
                                 Tentativa {attempt.attempt} ·{' '}
-                                {syncHistoryStates[attempt.state].label}
+                                {syncHistoryStatus(attempt.state).label}
                               </p>
                               <p className="text-muted-foreground">
                                 {format(attempt.startedAt)} →{' '}
