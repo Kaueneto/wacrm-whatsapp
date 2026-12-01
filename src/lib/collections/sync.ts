@@ -14,6 +14,7 @@ import {
 } from './setup';
 import { createPortfolioPlan, type ContractKey } from './query-plan';
 import { validatePortfolioRows } from './query-validation';
+import { createSyncProgress, failPortfolioSync } from './sync-progress';
 import { snapshotFromUau, collectionEvents } from './reconcile';
 import type { CollectionSnapshot, CollectionSummary } from './portfolio-types';
 
@@ -24,6 +25,8 @@ export interface SyncRun {
   settings_updated_at: string;
   lease_token: string;
   state: string;
+  origin?: 'manual' | 'unrecorded';
+  attempts?: number;
 }
 export function projectInScope(
   setup: PortfolioSetup,
@@ -80,7 +83,7 @@ export async function readPortfolioContracts(
       .range(start, start + 999);
     if (error)
       throw new UauError(
-        'Não foi possível ler a carteira. Confira a migration 108.',
+        `Não foi possível ler a posição anterior da carteira${error.code ? ` (código ${error.code})` : ''}. A carteira anterior foi preservada.`,
         503
       );
     result.push(
@@ -169,20 +172,22 @@ export async function executePortfolioSync(
 ) {
   const { run, setup, plan } = job,
     db = supabaseAdmin();
+  const progress = createSyncProgress(db, run);
   try {
-    const previous = await readPortfolioContracts(
-        db,
-        run.account_id,
-        run.source_revision,
-        setup
+    await progress.phase('reading');
+    const previous = await progress.measure('historyMs', () =>
+        readPortfolioContracts(db, run.account_id, run.source_revision, setup)
       ),
       old = new Map(previous.map((row) => [row.key, row]));
     const targets = new Map<string, ContractKey>();
     let reference: string | null = null;
+    await progress.phase('discovering');
     for (let page = 1; ; page++) {
       if (page > 2000)
         throw new UauError('A consulta ultrapassou o limite de páginas.', 422);
-      const raw = await plan.execute('open', { page, size: 100 });
+      const raw = await progress.measure('discoveryMs', () =>
+        plan.execute('open', { page, size: 100 })
+      );
       const rows = validatePortfolioRows(raw, 'open', setup.minimumDays);
       if (rows.length > 100)
         throw new UauError('A consulta não respeitou a paginação.', 422);
@@ -218,60 +223,39 @@ export async function executePortfolioSync(
           work: row.work,
           sale: row.sale,
         });
-    const progress = await db
-      .from('collection_sync_runs')
-      .update({
-        total_contracts: targets.size,
-      })
-      .eq('id', run.id)
-      .eq('account_id', run.account_id)
-      .eq('lease_token', run.lease_token)
-      .eq('state', 'running');
-    if (progress.error)
-      throw new UauError('Falha ao atualizar o progresso da importação.', 503);
+    await progress.phase('reconciling', targets.size);
     let staged = 0;
     async function stage(snapshots: CollectionSnapshot[]) {
       if (!snapshots.length) return;
-      const { error } = await db.from('collection_sync_records').insert(
-        snapshots.map((data) => ({
-          account_id: run.account_id,
-          run_id: run.id,
-          contract_key: data.key,
-          data,
-          events: collectionEvents(old.get(data.key), data),
-        }))
-      );
-      if (error)
-        throw new UauError(
-          `Não foi possível preparar o lote da carteira${error.code ? ` (código ${error.code})` : ': o banco não respondeu'}. A carteira anterior foi preservada.`,
-          503
-        );
-      staged += snapshots.length;
-      const renewed = await db
-        .from('collection_sync_runs')
-        .update({
-          expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
-        })
-        .eq('id', run.id)
-        .eq('account_id', run.account_id)
-        .eq('lease_token', run.lease_token)
-        .eq('state', 'running')
-        .gt('expires_at', new Date().toISOString())
-        .select('id')
-        .maybeSingle();
-      if (renewed.error || !renewed.data)
-        throw new UauError(
-          'A execução foi interrompida. A posição anterior foi preservada.',
-          409
-        );
+      await progress.measure('writeMs', async () => {
+        const { data: count, error } = await db.rpc('stage_collection_sync', {
+          p_run: run.id,
+          p_token: run.lease_token,
+          p_metrics: progress.metrics,
+          p_records: snapshots.map((data) => ({
+            contract_key: data.key,
+            data,
+            events: collectionEvents(old.get(data.key), data),
+          })),
+        });
+        if (error || count !== snapshots.length)
+          throw new UauError(
+            `Não foi possível preparar o lote da carteira${error?.code ? ` (código ${error.code})` : ': o banco não confirmou todos os contratos'}. A carteira anterior foi preservada.`,
+            error?.code === 'P0001' ? 409 : 503
+          );
+        staged += snapshots.length;
+      });
     }
     // Historical contracts outside the scope remain untouched. List/detail APIs
     // apply the current scope; importing one work must not rewrite other works.
     const list = [...targets.values()];
     async function reconcile(batch: ContractKey[]): Promise<void> {
+      await progress.phase('reconciling');
       let raw;
       try {
-        raw = await plan.execute('reconciliation', { contracts: batch });
+        raw = await progress.measure('reconciliationMs', () =>
+          plan.execute('reconciliation', { contracts: batch })
+        );
       } catch (error) {
         if (
           error instanceof UauError &&
@@ -298,6 +282,8 @@ export async function executePortfolioSync(
           'A conciliação retornou um lote incompleto ou de outro contrato. A carteira anterior foi preservada.',
           422
         );
+      if (reference === null && normalized.length)
+        reference = normalized[0].referenceDate;
       if (
         normalized.some((row) => reference && reference !== row.referenceDate)
       )
@@ -318,9 +304,9 @@ export async function executePortfolioSync(
       });
       // Small groups bound ERP load and renew the run lease between groups.
       for (let offset = 0; offset < snapshots.length; offset += 3) {
-        const enriched = await withUauReadSession(
-          run.account_id,
-          async (read, revision) => {
+        await progress.phase('calculating');
+        const enriched = await progress.measure('financialMs', () =>
+          withUauReadSession(run.account_id, async (read, revision) => {
             if (revision !== run.source_revision)
               throw new UauError(
                 'A conexão UAU mudou. Repita a sincronização.',
@@ -359,7 +345,7 @@ export async function executePortfolioSync(
                 }
               })
             );
-          }
+          })
         );
         await stage(enriched);
       }
@@ -370,11 +356,16 @@ export async function executePortfolioSync(
       (await getUauConnectionRevision(run.account_id)) !== run.source_revision
     )
       throw new UauError('A conexão foi alterada antes da gravação.', 409);
-    const { error } = await db.rpc('apply_collection_sync', {
-      p_run: run.id,
-      p_token: run.lease_token,
-      p_expected_count: staged,
-    });
+    await progress.phase('applying');
+    const { error } = await progress.measure(
+      'applyMs',
+      async () =>
+        await db.rpc('apply_collection_sync', {
+          p_run: run.id,
+          p_token: run.lease_token,
+          p_expected_count: staged,
+        })
+    );
     if (error)
       throw new UauError(
         [
@@ -387,28 +378,25 @@ export async function executePortfolioSync(
           : `Não foi possível aplicar a importação completa${error.code ? ` (código ${error.code})` : ''}. A carteira anterior foi preservada.`,
         409
       );
+    // The final duration is diagnostic only; it must never turn a confirmed
+    // publication into a retry if telemetry cannot be stored.
+    await progress.stop();
+    try {
+      await db
+        .from('collection_sync_runs')
+        .update({ metrics: progress.metrics })
+        .eq('id', run.id)
+        .eq('lease_token', run.lease_token)
+        .eq('state', 'succeeded');
+    } catch {
+      /* Telemetry never changes the confirmed result. */
+    }
     return staged;
   } catch (error) {
-    const message =
-      error instanceof UauError
-        ? error.message
-        : 'Falha ao processar a carteira. A posição anterior foi preservada.';
-    await db
-      .from('collection_sync_runs')
-      .update({
-        state: 'failed',
-        finished_at: new Date().toISOString(),
-        error: message,
-      })
-      .eq('id', run.id)
-      .eq('account_id', run.account_id)
-      .eq('lease_token', run.lease_token)
-      .eq('state', 'running');
-    await db
-      .from('collection_sync_records')
-      .delete()
-      .eq('run_id', run.id)
-      .eq('account_id', run.account_id);
+    await progress.stop();
+    await failPortfolioSync(db, run, error, progress.metrics);
     throw error;
+  } finally {
+    await progress.stop();
   }
 }

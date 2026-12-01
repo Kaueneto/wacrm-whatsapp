@@ -27,6 +27,16 @@ async function main() {
     throw new Error(
       'Histórico de agendamentos indisponível. Confira a migration 116.'
     );
+  const queue = await db
+    .from('collection_sync_runs')
+    .select(
+      'phase,attempts,heartbeat_at,last_progress_at,prepared_contracts,metrics,origin,available_at'
+    )
+    .limit(0);
+  if (queue.error)
+    throw new Error(
+      'Fila de importação manual indisponível. Confira a migration 122.'
+    );
   if (process.argv.includes('--check')) {
     const { error } = await db
       .from('collection_portfolio_settings')
@@ -41,6 +51,9 @@ async function main() {
   }
   const { processCollectionScheduleTick } =
     await import('../src/lib/collections/schedule-worker');
+  const { processQueuedPortfolioSync } =
+    await import('../src/lib/collections/sync-queue');
+  let manualFirst = true;
   let stopping = false;
   process.on('SIGINT', () => {
     stopping = true;
@@ -51,7 +64,14 @@ async function main() {
   console.log('Worker de sincronização UAU iniciado.');
   while (!stopping) {
     try {
-      await processCollectionScheduleTick(db);
+      const first = manualFirst
+        ? processQueuedPortfolioSync
+        : processCollectionScheduleTick;
+      const second = manualFirst
+        ? processCollectionScheduleTick
+        : processQueuedPortfolioSync;
+      if (!(await first(db)) && !stopping) await second(db);
+      manualFirst = !manualFirst;
     } catch (error) {
       console.error(
         '[collection-schedule]',

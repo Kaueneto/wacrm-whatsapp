@@ -5,6 +5,7 @@ import {
   AlertCircle,
   CheckCircle2,
   History,
+  Clock3,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
   syncHistoryStates,
   type SyncHistoryResponse,
 } from '@/lib/collections/sync-history';
+import { syncPhases } from '@/lib/collections/run-status';
 
 export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
   const [data, setData] = useState<SyncHistoryResponse>();
@@ -156,7 +158,9 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
                     <p className="text-muted-foreground mt-1 whitespace-nowrap">
                       {row.origin === 'scheduled'
                         ? format(row.scheduled_for)
-                        : 'Origem não registrada'}
+                        : row.origin === 'manual'
+                          ? 'Solicitada na carteira'
+                          : 'Origem não registrada'}
                     </p>
                   </td>
                   <td className="px-5 py-3 whitespace-nowrap">
@@ -172,7 +176,9 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
                         status.color
                       )}
                     >
-                      {row.state === 'running' ? (
+                      {row.state === 'queued' ? (
+                        <Clock3 className="size-3" />
+                      ) : row.state === 'running' ? (
                         <Loader2 className="size-3 animate-spin" />
                       ) : row.state === 'succeeded' ? (
                         <CheckCircle2 className="size-3" />
@@ -188,6 +194,41 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
                       : row.total_contracts.toLocaleString('pt-BR')}
                   </td>
                   <td className="min-w-56 px-5 py-3">
+                    {row.phase && (
+                      <p className="mb-1">{syncPhases[row.phase]}</p>
+                    )}
+                    {!!row.attempt_log?.length && (
+                      <details className="mb-2">
+                        <summary className="cursor-pointer">
+                          Ver tentativas ({row.attempt_log.length})
+                        </summary>
+                        <ol className="mt-2 space-y-3">
+                          {row.attempt_log.map((attempt) => (
+                            <li key={attempt.attempt} className="max-w-md">
+                              <p className="font-medium">
+                                Tentativa {attempt.attempt} ·{' '}
+                                {syncHistoryStates[attempt.state].label}
+                              </p>
+                              <p className="text-muted-foreground">
+                                {format(attempt.startedAt)} →{' '}
+                                {format(attempt.finishedAt)}
+                              </p>
+                              <p>
+                                {attempt.prepared} contratos preparados
+                                {attempt.phase
+                                  ? ` · ${syncPhases[attempt.phase]}`
+                                  : ''}
+                              </p>
+                              {attempt.error && (
+                                <p className="mt-1 break-words text-amber-700 dark:text-amber-300">
+                                  {attempt.error}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    )}
                     {row.error ? (
                       <details>
                         <summary className="text-destructive cursor-pointer">
@@ -197,6 +238,8 @@ export function PortfolioSyncHistory({ timezone }: { timezone: string }) {
                       </details>
                     ) : row.state === 'succeeded' ? (
                       'Carteira atualizada.'
+                    ) : row.state === 'queued' ? (
+                      'Aguardando o processador na VPS.'
                     ) : row.state === 'running' ? (
                       'Aguardando conclusão.'
                     ) : row.state === 'skipped' ? (

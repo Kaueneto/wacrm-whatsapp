@@ -35,3 +35,71 @@ O principal base permanece intacto para conciliar recebimentos. O principal com 
 Os conjuntos de parcelas, vencimentos e valores base da SQL e da API devem corresponder. Resposta incompleta, duplicada, divergente, sem o componente de reajuste ou falha da API interrompe a execução sem publicar dados parciais. Isso também evita combinar uma posição SQL anterior a uma baixa com uma resposta posterior à baixa. Nesse caso, repita a sincronização. Os valores calculados representam a data da sincronização; abrir o detalhe pode consultar uma posição mais recente.
 
 Posições antigas continuam disponíveis como principal base, com orientação para reimportar. O resumo não soma valores base de contratos antigos a valores atualizados de contratos novos como se fossem um total calculado completo.
+
+## Diagnóstico da importação manual em 30/11/2026
+
+Conferência somente leitura do histórico identificou a execução relatada como
+parada: 815 contratos previstos, 237 registros preparados, início às 18h13min32s
+e última renovação de prazo estimada às 18h18min27s, no fuso America/Sao_Paulo.
+O prazo expirou às 18h38min27s, embora o estado bruto continue `running` e sem
+erro terminal. A estimativa da última renovação usa `expires_at - 20 minutos`,
+conforme a renovação feita em `stage()`; não equivale a um log de cada chamada.
+Não houve mudança ou reinício da execução nesta investigação.
+
+Antes da correção descrita abaixo, a importação manual chamava `beginPortfolioSync` e usava `after()` na rota
+`POST /api/integrations/uau/portfolio` para executar todo o lote. Esse trabalho
+continua vinculado ao limite de duração da função da plataforma, conforme a
+[documentação de after](https://nextjs.org/docs/app/api-reference/functions/after).
+A Vercel documenta duração padrão de 300 segundos no Fluid compute, sujeita às
+configurações do projeto e limites do plano, em
+[duração das funções](https://vercel.com/docs/functions/configuring-functions/duration).
+A parada próxima a cinco minutos é compatível com esse limite; o timeout
+exato precisa de confirmação nos logs da função. Na versão investigada, o worker da VPS processava
+os agendamentos, sem recuperar automaticamente a importação manual.
+
+O custo cresce com o número de contratos: após consultas paginadas e
+conciliação em lotes de 25, há uma chamada financeira UAU por contrato com
+parcelas abertas, executadas em grupos de três, além de gravações e renovação
+de prazo. O histórico contém execuções concluídas de 838 contratos em
+708–863 segundos e de 298 em 278 segundos. São observações de lotes reais,
+sem instrumentação suficiente para atribuir todo o tempo a uma única etapa.
+
+## Fila durável de importações manuais — migration 122
+
+Implementação na branch `correcao-importacao-carteira`, correspondente à BL-012 do
+[backlog](../backlog.md). A ativação exige aplicar
+`122_collection_manual_queue.sql` antes de publicar a aplicação e reiniciar o worker.
+`npm run worker:collections:check` verifica a estrutura sem consumir a fila.
+
+O POST autenticado valida a configuração local e grava a solicitação, devolvendo
+HTTP 202 e seu identificador. A consulta ao ERP acontece no worker da VPS, que
+alterna a prioridade entre solicitações manuais e agendamentos. Fechar o navegador
+não interrompe esse processamento. Uma conta só pode ter uma importação pendente;
+cliques repetidos com a mesma configuração retornam a solicitação existente.
+
+Cada tentativa manual tem reserva de dois minutos e renovação a cada 20 segundos.
+Falhas transitórias do UAU podem iniciar nova tentativa após 30 ou 60 segundos,
+até três tentativas no total. Uma reserva expirada também é recuperada pelo worker.
+A recuperação reinicia o lote completo: apaga a preparação anterior e troca o token
+da reserva. O processador antigo perde o direito de preparar ou publicar registros.
+Mudanças na configuração ou conexão invalidam a execução. A publicação continua
+atômica e exige todos os contratos previstos; dados parciais não substituem a carteira.
+
+O histórico conserva cada tentativa encerrada, com início, fim, etapa, quantidade
+preparada e motivo da falha ou interrupção. Uma recuperação bem-sucedida não apaga
+o erro anterior. Falhas na validação do ERP depois de enfileirar também são registradas.
+Requisições recusadas por autenticação, limite de chamadas ou configuração local
+incompleta não são apresentadas como importações executadas.
+
+A interface diferencia fila, processamento, recuperação e conclusão. Mostra etapa,
+preparados/previstos, tempo decorrido, última renovação e último avanço. Uma renovação
+sem novos registros não é apresentada como avanço. As métricas medem leitura do
+histórico, descoberta, conciliação, chamadas financeiras, preparação e aplicação.
+São tempos de parede por etapa, não a soma de latências individuais das chamadas
+simultâneas. Não houve aumento do paralelismo financeiro nem alteração dos cálculos.
+
+Validação local: 217 testes da carteira e API, incluindo banco PostgreSQL em PGlite,
+lote simulado de 815 contratos, expiração/recuperação, concorrência, permissões,
+rejeição de publicação parcial e preservação de erros. A interface foi conferida
+em navegador headless com 1440 e 390 pixels. A duração real de um lote na VPS e a
+comparação de desempenho antes/depois continuam pendentes de ativação e homologação.

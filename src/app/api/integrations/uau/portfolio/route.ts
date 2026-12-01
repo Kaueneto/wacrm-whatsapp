@@ -1,9 +1,6 @@
-import { after } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { getUauConnectionRevision } from '@/lib/uau/connection-store';
 import {
-  beginPortfolioSync,
-  executePortfolioSync,
   loadPortfolioSetup,
   readPortfolioCards,
   projectInScope,
@@ -12,6 +9,7 @@ import { UauError } from '@/lib/uau/client';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { portfolioRunStatus } from '@/lib/collections/run-status';
+import { enqueuePortfolioSync } from '@/lib/collections/sync-queue';
 const headers = { 'Cache-Control': 'no-store' };
 export const runtime = 'nodejs';
 function failed(error: unknown) {
@@ -28,7 +26,7 @@ export async function GET(request: Request) {
     const { data: storedRun, error } = await supabase
       .from('collection_sync_runs')
       .select(
-        'id,state,started_at,finished_at,expires_at,error,total_contracts'
+        'id,state,started_at,finished_at,expires_at,error,total_contracts,origin,phase,attempts,heartbeat_at,last_progress_at,prepared_contracts,metrics,available_at,processing_started_at'
       )
       .eq('account_id', accountId)
       .eq('source_revision', revision)
@@ -42,7 +40,7 @@ export async function GET(request: Request) {
       );
     const run = portfolioRunStatus(storedRun);
     let prepared = 0;
-    if (run?.state === 'running') {
+    if (run?.state === 'running' && run.phase == null) {
       const staged = await supabaseAdmin()
         .from('collection_sync_records')
         .select('contract_key', { head: true, count: 'exact' })
@@ -52,7 +50,14 @@ export async function GET(request: Request) {
     }
     if (new URL(request.url).searchParams.get('status') === '1')
       return Response.json(
-        { run: run ? { ...run, prepared } : null },
+        {
+          run: run
+            ? {
+                ...run,
+                prepared: run.phase == null ? prepared : run.prepared_contracts,
+              }
+            : null,
+        },
         { headers }
       );
     const settings = await loadPortfolioSetup(supabase, accountId);
@@ -67,7 +72,12 @@ export async function GET(request: Request) {
         contracts: contracts.filter((c) =>
           projectInScope(settings.setup, c.company, c.work)
         ),
-        run: run ? { ...run, prepared } : null,
+        run: run
+          ? {
+              ...run,
+              prepared: run.phase == null ? prepared : run.prepared_contracts,
+            }
+          : null,
       },
       { headers }
     );
@@ -83,19 +93,9 @@ export async function POST() {
       windowMs: 60000,
     });
     if (!rate.success) return rateLimitResponse(rate);
-    const job = await beginPortfolioSync(accountId, userId);
-    after(async () => {
-      try {
-        await executePortfolioSync(job);
-      } catch (error) {
-        console.error(
-          '[collection-sync]',
-          error instanceof UauError ? error.message : 'Falha no processamento.'
-        );
-      }
-    });
+    const job = await enqueuePortfolioSync(accountId, userId);
     return Response.json(
-      { runId: job.run.id, state: 'running' },
+      { runId: job.id, state: job.state },
       { status: 202, headers }
     );
   } catch (error) {

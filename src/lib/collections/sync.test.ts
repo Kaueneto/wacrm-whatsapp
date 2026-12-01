@@ -90,7 +90,16 @@ function harness(prior: CollectionSnapshot[]) {
     Promise.resolve({ error: null }).then(resolve);
   const insert = vi.fn().mockResolvedValue({ error: null });
   const update = vi.fn(() => lease);
-  const rpc = vi.fn().mockResolvedValue({ error: null });
+  const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'stage_collection_sync') {
+      const result = await insert(args.p_records);
+      return { ...result, data: (args.p_records as unknown[]).length };
+    }
+    return {
+      error: null,
+      data: name === 'progress_collection_sync' ? true : null,
+    };
+  });
   mocked.admin.mockReturnValue({
     from: vi.fn((table: string) =>
       table === 'collection_contracts'
@@ -124,6 +133,17 @@ beforeEach(() => {
   );
 });
 describe('strict import scope', () => {
+  it('does not turn a confirmed publication into a retry if final telemetry fails', async () => {
+    const h = harness([]);
+    h.update.mockImplementationOnce(() => {
+      throw new Error('Metrics unavailable');
+    });
+    expect(await executePortfolioSync(h.job)).toBe(0);
+    expect(h.rpc).not.toHaveBeenCalledWith(
+      'fail_collection_sync',
+      expect.anything()
+    );
+  });
   it('stores ERP calculated amounts alongside base balances before publishing', async () => {
     const h = harness([]);
     const row = uau(1, 'reconciliation');
@@ -190,7 +210,10 @@ describe('strict import scope', () => {
       'carteira anterior foi preservada'
     );
     expect(h.insert).not.toHaveBeenCalled();
-    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalledWith(
+      'apply_collection_sync',
+      expect.anything()
+    );
   });
   it('leaves 2,122 historical contracts untouched and imports only the two selected test sales', async () => {
     const old = Array.from({ length: 2122 }, (_, i) =>
@@ -221,7 +244,10 @@ describe('strict import scope', () => {
       ]);
     expect(await executePortfolioSync(h.job)).toBe(2);
     expect(h.chain.in).toHaveBeenCalledWith('data->>company', ['900']);
-    expect(h.update).toHaveBeenCalledWith({ total_contracts: 2 });
+    expect(h.rpc).toHaveBeenCalledWith(
+      'progress_collection_sync',
+      expect.objectContaining({ p_total: 2 })
+    );
     expect(h.insert).toHaveBeenCalledTimes(1);
     expect(
       h.insert.mock.calls[0][0].map(
@@ -244,14 +270,20 @@ describe('strict import scope', () => {
     const h = harness([previous('1', 'INPSG', 1)]);
     expect(await executePortfolioSync(h.job)).toBe(0);
     expect(h.insert).not.toHaveBeenCalled();
-    expect(h.update).toHaveBeenCalledWith({ total_contracts: 0 });
+    expect(h.rpc).toHaveBeenCalledWith(
+      'progress_collection_sync',
+      expect.objectContaining({ p_total: 0 })
+    );
   });
   it('stops a UAU query that ignores the selected scope before staging anything', async () => {
     const h = harness([]);
     h.execute.mockResolvedValueOnce([uau(1, 'open', 1, 'INPSG')]);
     await expect(executePortfolioSync(h.job)).rejects.toThrow('fora do escopo');
     expect(h.insert).not.toHaveBeenCalled();
-    expect(h.rpc).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalledWith(
+      'apply_collection_sync',
+      expect.anything()
+    );
   });
   it('preserves the database error code when staging fails and never publishes the partial run', async () => {
     const h = harness([]);
@@ -260,12 +292,35 @@ describe('strict import scope', () => {
       .mockResolvedValueOnce([uau(1, 'reconciliation')]);
     h.insert.mockResolvedValueOnce({ error: { code: '23505' } });
     await expect(executePortfolioSync(h.job)).rejects.toThrow('23505');
-    expect(h.rpc).not.toHaveBeenCalled();
-    expect(h.update).toHaveBeenCalledWith(
+    expect(h.rpc).not.toHaveBeenCalledWith(
+      'apply_collection_sync',
+      expect.anything()
+    );
+    expect(h.rpc).toHaveBeenCalledWith(
+      'fail_collection_sync',
       expect.objectContaining({
-        state: 'failed',
-        error: expect.stringContaining('23505'),
+        p_error: expect.stringContaining('23505'),
       })
+    );
+  });
+  it('rejects a financial date change between reconciliation batches even when discovery is empty', async () => {
+    const h = harness(
+      Array.from({ length: 26 }, (_, i) => previous('900', '00001', i + 1))
+    );
+    h.execute
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(
+        Array.from({ length: 25 }, (_, i) => uau(i + 1, 'reconciliation'))
+      )
+      .mockResolvedValueOnce([
+        { ...uau(26, 'reconciliation'), DataReferenciaAtraso: '2026-11-28' },
+      ]);
+    await expect(executePortfolioSync(h.job)).rejects.toThrow(
+      'Datas diferentes'
+    );
+    expect(h.rpc).not.toHaveBeenCalledWith(
+      'apply_collection_sync',
+      expect.anything()
     );
   });
 });

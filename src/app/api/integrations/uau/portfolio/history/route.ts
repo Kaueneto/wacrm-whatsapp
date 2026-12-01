@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       supabase
         .from('collection_sync_execution_history')
         .select(
-          'id,origin,scheduled_for,started_at,finished_at,state,total_contracts,error'
+          'id,origin,scheduled_for,started_at,finished_at,state,total_contracts,error,phase,attempts,attempt_log,prepared_contracts'
         )
         .eq('account_id', accountId)
         .order('started_at', { ascending: false })

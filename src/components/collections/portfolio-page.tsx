@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import {
   portfolioRunStatus,
+  portfolioSyncPending,
   type PortfolioRunStatus,
 } from '@/lib/collections/run-status';
 import { PortfolioRules } from './portfolio-rules';
@@ -18,6 +19,7 @@ import { UauSearchChoice, useUauProjectCatalog } from './uau-project-picker';
 import { RealContractDetails } from './real-contract-details';
 import { PortfolioAnalytics } from './portfolio-analytics';
 import { PortfolioTree } from './portfolio-tree';
+import { PortfolioImportProgress } from './portfolio-import-progress';
 import { createContractDetailsCache } from '@/lib/collections/client-details-cache';
 import { calculatedPortfolioTotals } from '@/lib/collections/calculated-finance';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -570,8 +572,9 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
     if (ready && section === 'portfolio') void loadPortfolio(controller.signal);
     return () => controller.abort();
   }, [ready, loadPortfolio, reload, section]);
+  const running = portfolioSyncPending(run);
   useEffect(() => {
-    if (run?.state !== 'running') return;
+    if (!running) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -586,7 +589,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
         if (controller.signal.aborted) return;
         const current = portfolioRunStatus(body.run);
         setRun(current);
-        if (current?.state !== 'running') {
+        if (!portfolioSyncPending(current)) {
           void loadPortfolio();
           return;
         }
@@ -604,8 +607,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [run?.id, run?.state, loadPortfolio]);
-  const running = portfolioRunStatus(run)?.state === 'running';
+  }, [run?.id, running, loadPortfolio]);
   async function importContracts() {
     setImporting(true);
     setPortfolioError('');
@@ -618,11 +620,12 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
       setDemo(false);
       setRun({
         id: body.runId,
-        state: 'running',
-        expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+        state: body.state,
+        phase: body.state === 'queued' ? 'queued' : 'validating',
+        origin: 'manual',
       });
       toast.success(
-        'Importação iniciada. A carteira será atualizada após concluir todos os lotes.'
+        'Importação na fila da VPS. Você pode fechar esta tela; a carteira será atualizada após concluir o lote completo.'
       );
     } catch (error) {
       setPortfolioError(
@@ -963,15 +966,20 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
               <ArrowDownLeft className="size-4" />
             )}
             {running
-              ? run?.total_contracts
-                ? 'Importando ' +
-                  (run.prepared ?? 0) +
-                  '/' +
-                  run.total_contracts
-                : 'Consultando UAU…'
+              ? run?.state === 'queued'
+                ? 'Importação na fila'
+                : run?.total_contracts
+                  ? 'Importando ' +
+                    (run.prepared ?? 0) +
+                    '/' +
+                    run.total_contracts
+                  : 'Consultando UAU…'
               : 'Importar / atualizar contratos'}
           </Button>
         </div>
+      )}
+      {tab === 'portfolio' && run && !expanded && (
+        <PortfolioImportProgress run={run} />
       )}
       {tab === 'portfolio' && (
         <Tabs

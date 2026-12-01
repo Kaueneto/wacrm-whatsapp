@@ -1,14 +1,31 @@
 export const SYNC_HISTORY_PAGE_SIZE = 20;
+import type { SyncPhase, SyncMetrics } from './run-status';
+
+export interface SyncAttempt {
+  attempt: number;
+  state: 'succeeded' | 'failed' | 'interrupted';
+  startedAt: string | null;
+  finishedAt: string;
+  phase: SyncPhase | null;
+  prepared: number;
+  error: string | null;
+  metrics: SyncMetrics;
+}
 
 export interface SyncHistoryRow {
   id: string;
-  origin: 'scheduled' | 'unrecorded';
+  origin: 'scheduled' | 'unrecorded' | 'manual';
   scheduled_for: string | null;
   started_at: string;
   finished_at: string | null;
-  state: 'running' | 'succeeded' | 'failed' | 'skipped' | 'interrupted';
+  state:
+    'queued' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'interrupted';
   total_contracts: number | null;
   error: string | null;
+  phase?: SyncPhase | null;
+  attempts?: number;
+  attempt_log?: SyncAttempt[];
+  prepared_contracts?: number;
 }
 
 export interface SyncHistoryResponse {
@@ -22,6 +39,10 @@ export const syncHistoryStates: Record<
   SyncHistoryRow['state'],
   { label: string; color: string }
 > = {
+  queued: {
+    label: 'Na fila',
+    color: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  },
   running: {
     label: 'Em andamento',
     color: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
