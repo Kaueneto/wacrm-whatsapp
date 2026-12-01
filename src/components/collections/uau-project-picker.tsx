@@ -42,6 +42,9 @@ export function UauSearchChoice({
   onOpen = () => {},
   onChange,
   refresh,
+  hideValue = false,
+  showFilterIcon = true,
+  compactValue = false,
 }: {
   label: string;
   placeholder: string;
@@ -52,6 +55,9 @@ export function UauSearchChoice({
   disabled?: boolean;
   onOpen?: () => void;
   refresh?: () => void;
+  hideValue?: boolean;
+  showFilterIcon?: boolean;
+  compactValue?: boolean;
   onChange: (value: string) => void;
 }) {
   const labelId = useId();
@@ -91,24 +97,28 @@ export function UauSearchChoice({
               />
             }
           >
-            <ListFilter className="text-muted-foreground size-3.5 shrink-0" />
+            {showFilterIcon && (
+              <ListFilter className="text-muted-foreground size-3.5 shrink-0" />
+            )}
             <span
               className={cn(
                 'min-w-0 flex-1 truncate',
                 !value && 'text-muted-foreground'
               )}
             >
-              {value && (
+              {value && !hideValue && (
                 <code className="mr-2 font-mono text-blue-700 dark:text-sky-300">
                   {value}
                 </code>
               )}
-              {current?.label ??
-                (value
-                  ? 'Carregar descrição'
-                  : loading
-                    ? 'Carregando…'
-                    : placeholder)}
+              {compactValue && value
+                ? ''
+                : (current?.label ??
+                  (value
+                    ? 'Carregar descrição'
+                    : loading
+                      ? 'Carregando…'
+                      : placeholder))}
             </span>
             {loading ? (
               <Loader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin" />
@@ -184,9 +194,11 @@ export function UauSearchChoice({
                     className="hover:bg-muted focus-visible:outline-ring flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm focus-visible:outline-2"
                   >
                     <span className="flex-1">
-                      <code className="mr-2 font-mono text-xs text-blue-700 dark:text-sky-300">
-                        {choice.value}
-                      </code>
+                      {!hideValue && (
+                        <code className="mr-2 font-mono text-xs text-blue-700 dark:text-sky-300">
+                          {choice.value}
+                        </code>
+                      )}
                       {choice.label}
                       {choice.note && (
                         <span className="text-muted-foreground mt-0.5 block text-[10px]">

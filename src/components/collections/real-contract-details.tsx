@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ContractJourney } from './contract-journey';
+import { CustomerHistory } from './customer-history';
 import { installmentIdentity } from '@/lib/collections/installments';
 import {
   installmentReviewReason,
@@ -46,23 +47,6 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import type { CollectionSummary } from '@/lib/collections/portfolio-types';
-const labels: Record<string, string> = {
-  overdue: 'Em atraso',
-  current: 'Sem atraso atual',
-  paid: 'Regularizado por pagamento',
-  cancelled: 'Cancelamento / distrato',
-  review: 'Conferência necessária',
-  excluded: 'Excluído da carteira',
-};
-const events: Record<string, string> = {
-  first_seen: 'Contrato identificado na carteira',
-  state_changed: 'Situação financeira alterada',
-  stage_changed: 'Etapa da régua alterada',
-  balance_changed: 'Saldo atualizado pelo UAU',
-  receipt_confirmed: 'Recebimento confirmado detectado',
-  receipt_reversed: 'Recebimento removido ou reduzido no UAU',
-  maintenance_detected: 'Manutenção da venda detectada',
-};
 const money = (value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
     value / 100
@@ -128,7 +112,6 @@ export function RealContractDetails({
     contactEmailUnavailable,
     contactsLoading,
     contactsError,
-    history,
     error,
     descriptionLoading,
     descriptionError,
@@ -664,102 +647,11 @@ export function RealContractDetails({
               </p>
             </TabsContent>
             <TabsContent value="history">
-              <section>
-                <h3 className="text-sm font-semibold">
-                  Trilha registrada na plataforma
-                </h3>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Eventos observados a partir da primeira importação, sem
-                  reconstruir etapas anteriores.
-                </p>
-                {error ? (
-                  <p role="alert" className="text-destructive mt-3 text-xs">
-                    {error}
-                  </p>
-                ) : history === null ? (
-                  <p className="text-muted-foreground mt-3 text-xs">
-                    Carregando histórico…
-                  </p>
-                ) : (
-                  <ol className="mt-5 space-y-0">
-                    {history.map((item) => (
-                      <li
-                        key={item.id}
-                        className="border-border relative ml-2 border-l-2 pb-6 pl-6 last:pb-0"
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            'bg-card absolute top-0.5 -left-[7px] size-3 rounded-full border-2',
-                            item.kind === 'receipt_confirmed'
-                              ? 'border-emerald-500'
-                              : item.kind === 'receipt_reversed'
-                                ? 'border-red-500'
-                                : 'border-primary'
-                          )}
-                        />
-                        <p className="text-sm font-medium">
-                          {events[item.kind] ?? item.kind}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-xs">
-                          {new Intl.DateTimeFormat('pt-BR', {
-                            dateStyle: 'short',
-                            timeStyle: 'short',
-                            timeZone: 'America/Sao_Paulo',
-                          }).format(new Date(item.created_at))}
-                        </p>
-                        {item.kind === 'state_changed' && (
-                          <p className="text-muted-foreground mt-1 text-xs">
-                            {labels[String(item.detail.from)] ??
-                              (item.detail.from as string)}{' '}
-                            →{' '}
-                            {labels[String(item.detail.to)] ??
-                              (item.detail.to as string)}
-                          </p>
-                        )}
-                        {item.kind === 'balance_changed' &&
-                          typeof item.detail.toOverdue === 'number' && (
-                            <p className="text-muted-foreground mt-1 text-xs">
-                              Principal em atraso:{' '}
-                              {typeof item.detail.fromOverdue === 'number'
-                                ? money(item.detail.fromOverdue) + ' → '
-                                : ''}
-                              {money(item.detail.toOverdue)}
-                            </p>
-                          )}
-                        {item.kind === 'stage_changed' && (
-                          <p className="text-muted-foreground mt-1 text-xs">
-                            {[item.detail.from, item.detail.to]
-                              .map(
-                                (id) =>
-                                  [
-                                    ...setup.stages,
-                                    ...setup.projectRules.flatMap(
-                                      (rule) => rule.stages
-                                    ),
-                                  ].find((stage) => stage.id === id)?.name ??
-                                  (id ? String(id) : 'Sem faixa')
-                              )
-                              .join(' → ')}
-                          </p>
-                        )}
-                        {typeof item.detail.principalDeltaCents ===
-                          'number' && (
-                          <p className="mt-1 text-xs">
-                            Variação do principal confirmado:{' '}
-                            {money(item.detail.principalDeltaCents)}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                    {history.length === 0 && (
-                      <li className="text-muted-foreground text-xs">
-                        Nenhum evento registrado.
-                      </li>
-                    )}
-                  </ol>
-                )}
-              </section>
+              <CustomerHistory
+                key={cacheKey}
+                contractKey={contract.key}
+                setup={setup}
+              />
             </TabsContent>
           </Tabs>
           <p className="text-muted-foreground text-xs">

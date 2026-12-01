@@ -33,6 +33,7 @@ import {
   Check,
   CheckCheck,
   CircleDollarSign,
+  ChevronDown,
   Columns3,
   FlaskConical,
   Info,
@@ -76,6 +77,13 @@ import {
 } from '@/lib/collections/setup';
 import { portfolioExamples } from '@/lib/collections/demo';
 import { PortfolioConfiguration } from './portfolio-configuration';
+import { usePortfolioAttendanceCategories } from '@/hooks/use-portfolio-attendance-categories';
+import {
+  matchesCustomerAttendanceCategory,
+  type CustomerAttendanceCategory,
+  type AttendanceScope,
+} from '@/lib/collections/attendance-categories';
+import { CustomerAttendanceLabels } from './customer-attendance-labels';
 
 const money = (cents: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
@@ -131,15 +139,21 @@ function OperationBadge({
 function ContractCard({
   contract,
   onSelect,
+  attendance,
 }: {
   contract: PortfolioCard;
   onSelect: () => void;
+  attendance?: {
+    categories: CustomerAttendanceCategory[] | null;
+    selected: string;
+    loading: boolean;
+  };
 }) {
   return (
     <button
       type="button"
       onClick={onSelect}
-      className="group border-border bg-card hover:border-primary/40 focus-visible:outline-ring w-full min-w-0 rounded-xl border p-4 text-left shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 motion-reduce:transform-none"
+      className="group focus-visible:outline-ring w-full min-w-0 rounded-xl bg-white p-3.5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-2 dark:bg-[#191c20] dark:hover:bg-[#20242a]"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold tracking-tight">
@@ -147,20 +161,23 @@ function ContractCard({
         </span>
         <ArrowRight className="text-muted-foreground mt-0.5 size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
       </div>
-      <p className="text-muted-foreground mt-1 text-xs">{contract.project}</p>
-      <p className="text-primary mt-1 font-mono text-xs font-medium">
-        {contract.company}|{contract.work}
-      </p>
-      <p className="text-muted-foreground mt-0.5 text-[11px]">
+      <p className="text-foreground/75 mt-1 text-xs leading-relaxed">
         {contract.unit}
       </p>
-      <div className="my-4 flex min-w-0 flex-col items-start gap-2">
+      <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 text-[10px] leading-relaxed">
+        <span className="font-mono" title="Empresa e obra">
+          {contract.company}|{contract.work}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>Venda {contract.sale}</span>
+      </p>
+      <div className="my-3 flex min-w-0 flex-col items-start gap-2">
         <div className="w-full min-w-0">
           <p className="text-muted-foreground text-[10px] font-medium tracking-wider uppercase">
             {contract.operation === 'paid' && !contract.snapshot
               ? 'Principal recebido'
               : contract.snapshot?.calculated
-                ? 'Principal com reajuste'
+                ? 'Principal corrigido'
                 : 'Principal base em atraso'}
           </p>
           <p className="mt-0.5 text-xl font-semibold tracking-tight wrap-break-word tabular-nums">
@@ -171,28 +188,32 @@ function ContractCard({
                     contract.principalCents)
             )}
           </p>
-          {contract.snapshot?.calculated && (
-            <p className="text-muted-foreground mt-1 text-[10px]">
-              Base: {money(contract.principalCents)} · Com encargos:{' '}
-              {money(contract.snapshot.calculated.overdueTotalCents)}
-            </p>
-          )}
+          {contract.snapshot?.calculated &&
+            contract.snapshot.calculated.overdueTotalCents !==
+              contract.snapshot.calculated.overduePrincipalCents && (
+              <p className="text-muted-foreground mt-1 text-[10px]">
+                Com encargos:{' '}
+                {money(contract.snapshot.calculated.overdueTotalCents)}
+              </p>
+            )}
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
         {contract.delay > 0 && (
           <span className="max-w-full rounded-md bg-red-500/10 px-2 py-1 text-[11px] font-medium text-red-700 tabular-nums dark:text-red-300">
-            {contract.delay} dias em atraso
+            {contract.delay} {contract.delay === 1 ? 'dia' : 'dias'} em atraso
           </span>
         )}
+        <OperationBadge operation={contract.operation} />
       </div>
-      <OperationBadge operation={contract.operation} />
-      <div className="border-border/70 text-muted-foreground mt-4 flex items-center justify-between gap-2 border-t pt-3 text-[11px]">
-        <span className="font-mono">Venda {contract.sale}</span>
+      {attendance && <CustomerAttendanceLabels {...attendance} />}
+      <div className="text-muted-foreground mt-3 text-[11px]">
         <span
-          className="flex min-w-0 items-center gap-1.5"
+          className="flex min-w-0 items-start gap-1.5"
           title={`Responsável pelo contato: ${contract.agent ?? 'Não atribuído'}`}
         >
-          <UserRound className="size-3" />
-          <span className="truncate">
+          <UserRound className="mt-0.5 size-3 shrink-0" />
+          <span className="break-words">
             {contract.agent ?? 'Sem responsável'}
           </span>
         </span>
@@ -421,6 +442,26 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
   const [detailsCache] = useState(() => createContractDetailsCache());
   const [demo, setDemo] = useState(false);
   const [realContracts, setRealContracts] = useState<CollectionSummary[]>([]);
+  const [portfolioRevision, setPortfolioRevision] = useState('');
+  const [attendanceEnabled, setAttendanceEnabled] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [attendanceCategory, setAttendanceCategory] = useState('');
+  const [attendanceScope, setAttendanceScope] =
+    useState<AttendanceScope>('open');
+  const [showAttendanceLabels, setShowAttendanceLabels] = useState(false);
+  const attendance = usePortfolioAttendanceCategories(
+    realContracts,
+    portfolioRevision,
+    attendanceEnabled && !demo,
+    attendanceScope
+  );
+  const attendanceChoices = [
+    ...new Map(
+      Object.values(attendance.categories)
+        .flatMap((categories) => categories ?? [])
+        .map((category) => [category.key, category])
+    ).values(),
+  ].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   const [portfolioError, setPortfolioError] = useState('');
   const [portfolioLoaded, setPortfolioLoaded] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -555,6 +596,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
           throw Error(body.error || 'Falha ao carregar a carteira.');
         if (signal?.aborted) return;
         setRealContracts(body.contracts);
+        setPortfolioRevision(body.revision ?? '');
         setPortfolioLoaded(true);
         setRun(portfolioRunStatus(body.run));
         setPortfolioError('');
@@ -668,6 +710,12 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
       (portfolioView === 'tree' ||
         operation === 'all' ||
         contract.operation === operation) &&
+      (demo ||
+        portfolioView === 'tree' ||
+        matchesCustomerAttendanceCategory(
+          attendance.categories[contract.snapshot?.customerId ?? 0],
+          attendanceCategory
+        )) &&
       (!contract.snapshot || contract.snapshot.state !== 'excluded') &&
       !isExcludedProject(visibleSetup, contract.company, contract.work) &&
       (contract.snapshot ||
@@ -1019,7 +1067,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
             {[
               {
                 label: calculated
-                  ? 'Principal vencido com reajuste'
+                  ? 'Principal vencido corrigido'
                   : 'Principal base vencido',
                 value: money(calculated?.overduePrincipalCents ?? totalDue),
                 detail: calculated
@@ -1033,7 +1081,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
               ...(!demo
                 ? [
                     {
-                      label: 'Total vencido a pagar',
+                      label: 'Total vencido a receber',
                       value: calculated
                         ? money(calculated.overdueTotalCents)
                         : '—',
@@ -1094,13 +1142,13 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
             ].map(({ label, value, detail, Icon, tone }) => (
               <div
                 key={label}
-                className="border-border bg-card rounded-xl border p-4 sm:p-5"
+                className="bg-muted/50 @container min-w-0 rounded-xl p-4 sm:p-5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-muted-foreground text-xs">{label}</p>
                   <Icon className={cn('size-4', tone)} />
                 </div>
-                <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+                <p className="mt-3 text-[clamp(1rem,8cqi,1.25rem)] font-semibold tracking-tight break-words tabular-nums">
                   {value}
                 </p>
                 <p className="text-muted-foreground mt-2 text-[11px]">
@@ -1110,7 +1158,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
             ))}
           </div>
           {portfolioView !== 'tree' && (
-            <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_minmax(360px,2fr)_minmax(170px,1fr)_auto]">
+            <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(200px,1fr)_minmax(290px,1.1fr)_minmax(150px,.7fr)_auto_auto]">
               <div className="min-w-0 space-y-1">
                 <label
                   htmlFor="portfolio-search"
@@ -1129,10 +1177,12 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   />
                 </div>
               </div>
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-[100px_minmax(0,1fr)] gap-3">
                 <UauSearchChoice
-                  label="Empresa no UAU"
-                  placeholder="Todas as empresas"
+                  label="Empresa"
+                  placeholder="Todas"
+                  showFilterIcon={false}
+                  compactValue
                   value={company === 'all' ? '' : company}
                   choices={[
                     { value: '', label: 'Todas as empresas' },
@@ -1158,11 +1208,11 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   }}
                 />
                 <UauSearchChoice
-                  label="Obra no UAU"
+                  label="Obra"
+                  showFilterIcon={false}
+                  hideValue
                   placeholder={
-                    company === 'all'
-                      ? 'Selecione a empresa primeiro'
-                      : 'Todas as obras'
+                    company === 'all' ? 'Selecione a empresa' : 'Todas as obras'
                   }
                   value={projectFilter === 'all' ? '' : projectFilter}
                   disabled={company === 'all'}
@@ -1228,6 +1278,23 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   </SelectContent>
                 </Select>
               </div>
+              {!demo && (
+                <Button
+                  variant="ghost"
+                  className="h-10 gap-2 justify-self-start"
+                  aria-expanded={moreFiltersOpen}
+                  aria-controls="portfolio-more-filters"
+                  onClick={() => setMoreFiltersOpen((open) => !open)}
+                >
+                  Mais filtros{attendanceCategory ? ' · 1' : ''}
+                  <ChevronDown
+                    className={cn(
+                      'size-4 transition-transform',
+                      moreFiltersOpen && 'rotate-180'
+                    )}
+                  />
+                </Button>
+              )}
               <div
                 className={cn(
                   'border-border bg-muted/30 flex h-10 items-center justify-self-end rounded-lg border p-1',
@@ -1282,6 +1349,154 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+          {portfolioView !== 'tree' && !demo && (
+            <div
+              id="portfolio-more-filters"
+              hidden={!moreFiltersOpen}
+              className="bg-muted/40 space-y-2 rounded-xl p-4"
+            >
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="w-full sm:max-w-sm">
+                  <UauSearchChoice
+                    label="Categoria de atendimento do cliente"
+                    showFilterIcon={false}
+                    hideValue
+                    placeholder="Todas as categorias"
+                    value={attendanceCategory}
+                    disabled={!portfolioRevision || !realContracts.length}
+                    loading={attendance.loading}
+                    onOpen={() => setAttendanceEnabled(true)}
+                    choices={[
+                      { value: '', label: 'Todas as categorias' },
+                      ...attendanceChoices.map((category) => ({
+                        value: category.key,
+                        label: category.label,
+                      })),
+                    ]}
+                    onChange={(value) => {
+                      setAttendanceCategory(value);
+                      setListPage(0);
+                      setColumnLimit({});
+                    }}
+                  />
+                </div>
+                <div className="min-w-44 space-y-1">
+                  <label
+                    htmlFor="attendance-scope"
+                    className="text-foreground/80 text-xs font-medium"
+                  >
+                    Situação do atendimento
+                  </label>
+                  <select
+                    id="attendance-scope"
+                    value={attendanceScope}
+                    className="border-border bg-background h-10 w-full rounded-xl border px-3 text-sm"
+                    onChange={(event) => {
+                      setAttendanceScope(event.target.value as AttendanceScope);
+                      setAttendanceCategory('');
+                      setListPage(0);
+                    }}
+                  >
+                    <option value="open">Em aberto</option>
+                    <option value="closed">Encerrados</option>
+                    <option value="all">Todos os atendimentos</option>
+                  </select>
+                </div>
+                <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={showAttendanceLabels}
+                    disabled={!portfolioRevision || !realContracts.length}
+                    onChange={(event) => {
+                      setShowAttendanceLabels(event.target.checked);
+                      if (event.target.checked) setAttendanceEnabled(true);
+                    }}
+                    className="accent-primary size-4"
+                  />
+                  Exibir etiquetas nos cartões
+                </label>
+                {attendanceEnabled && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={attendance.loading}
+                    onClick={() => {
+                      setAttendanceCategory('');
+                      attendance.refresh();
+                      setListPage(0);
+                    }}
+                  >
+                    Reler categorias salvas
+                  </Button>
+                )}
+                {attendanceCategory && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setAttendanceCategory('');
+                      setListPage(0);
+                    }}
+                  >
+                    Limpar filtro de categoria
+                  </Button>
+                )}
+              </div>
+              <p className="text-muted-foreground text-[11px]">
+                A categoria pertence ao cliente e filtra todos os contratos
+                dele.
+              </p>
+              {attendanceEnabled && (
+                <div
+                  role="status"
+                  className="text-muted-foreground space-y-1 text-xs"
+                >
+                  {attendance.loading && <p>Lendo categorias salvas…</p>}
+                  {attendance.error && (
+                    <p className="text-destructive">{attendance.error}</p>
+                  )}
+                  {attendance.updatedAt && (
+                    <p>
+                      Atendimentos salvos a partir de{' '}
+                      {new Intl.DateTimeFormat('pt-BR', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                        timeZone: 'America/Sao_Paulo',
+                      }).format(new Date(attendance.updatedAt))}
+                      .
+                    </p>
+                  )}
+                  {!attendance.loading && attendance.unsynced > 0 && (
+                    <p>
+                      {attendance.unsynced} cliente(s) ainda sem histórico
+                      salvo. Importe a carteira para carregar os atendimentos em
+                      segundo plano.
+                    </p>
+                  )}
+                  {attendance.stale > 0 && (
+                    <p>
+                      A última consulta de {attendance.stale} cliente(s) falhou.
+                      As categorias anteriores foram preservadas até a próxima
+                      importação.
+                    </p>
+                  )}
+                  {attendance.missing > 0 && (
+                    <p>
+                      {attendance.missing} contrato(s) sem código do cliente
+                      UAU. Reimporte a carteira para tentar obter esse vínculo.
+                    </p>
+                  )}
+                  {!attendance.loading &&
+                    !attendance.error &&
+                    !attendanceChoices.length && (
+                      <p>
+                        Nenhuma categoria encontrada nos clientes consultados.
+                      </p>
+                    )}
+                </div>
+              )}
             </div>
           )}
           <TabsContent value="tree">
@@ -1353,7 +1568,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   {columns.map((column) => (
                     <section
                       key={column.id}
-                      className="border-border/60 bg-muted/30 flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border p-2.5"
+                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#050607]"
                     >
                       <div className="shrink-0 px-1 pt-1 pb-4">
                         <div className="flex items-center gap-2">
@@ -1405,6 +1620,20 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                             <ContractCard
                               key={contract.id}
                               contract={contract}
+                              attendance={
+                                !demo && showAttendanceLabels
+                                  ? {
+                                      categories:
+                                        attendance.categories[
+                                          contract.snapshot?.customerId ?? 0
+                                        ] ?? null,
+                                      selected: attendanceCategory,
+                                      loading:
+                                        attendance.loading &&
+                                        !!contract.snapshot?.customerId,
+                                    }
+                                  : undefined
+                              }
                               onSelect={() => setSelected(contract)}
                             />
                           ))}
@@ -1483,6 +1712,20 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                             <span className="font-medium">
                               {contract.customer}
                             </span>
+                            {!demo && showAttendanceLabels && (
+                              <CustomerAttendanceLabels
+                                categories={
+                                  attendance.categories[
+                                    contract.snapshot?.customerId ?? 0
+                                  ]
+                                }
+                                selected={attendanceCategory}
+                                loading={
+                                  attendance.loading &&
+                                  !!contract.snapshot?.customerId
+                                }
+                              />
+                            )}
                           </td>
                           <td className="text-primary px-4 py-4 font-mono text-xs whitespace-nowrap">
                             {contract.company}|{contract.work}

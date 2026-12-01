@@ -397,17 +397,6 @@ export function PortfolioTreeMap({
               '#fff1dd',
               0.04 + tone.intensity * 0.06
             );
-            const textX =
-              curve.x +
-              (curve.x < 160 ? 16 : curve.x > 740 ? -16 : curve.side * 16);
-            const anchor =
-              curve.x < 160
-                ? 'start'
-                : curve.x > 740
-                  ? 'end'
-                  : curve.side < 0
-                    ? 'end'
-                    : 'start';
             return (
               <g
                 key={project.key}
@@ -481,39 +470,45 @@ export function PortfolioTreeMap({
                   r={active ? 5 : 3.5}
                   fill={core}
                 />
-                {!focused && (
-                  <text
-                    x={textX}
-                    y={curve.y + 28}
-                    textAnchor={anchor}
-                    fill="#c3d2d3"
-                    fontSize="12"
-                    fontWeight="400"
-                    letterSpacing="1"
-                  >
-                    <tspan>
-                      {project.company} / {project.work}
-                    </tspan>
-                    <tspan
-                      x={textX}
-                      dy="18"
-                      fill="#d0dad9"
-                      fontSize="10"
-                      letterSpacing=".8"
-                    >
-                      {project.project.length > 25
-                        ? project.project
-                            .slice(0, 24)
-                            .toLocaleUpperCase('pt-BR') + '…'
-                        : project.project.toLocaleUpperCase('pt-BR')}
-                    </tspan>
-                  </text>
-                )}
               </g>
             );
           })}
         </g>
       </svg>
+      {!focused && (
+        <div
+          className="grid gap-2 px-3 pb-4 sm:grid-cols-2 md:pointer-events-none md:absolute md:inset-0 md:block md:p-0"
+          aria-label="Selecionar obra na árvore"
+        >
+          {branches.map(({ project, curve, index }) => (
+            <button
+              key={project.key}
+              type="button"
+              onClick={() => onSelect(project.key)}
+              className="pointer-events-auto flex min-w-0 items-start gap-2 rounded-lg bg-slate-950/90 px-3 py-2 text-left text-xs text-slate-100 shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-400 md:absolute md:w-[23%] md:-translate-y-1/2"
+              style={{
+                top: `${17 + Math.floor(index / 2) * 18}%`,
+                ...(curve.side < 0 ? { left: '1%' } : { right: '1%' }),
+              }}
+            >
+              <span
+                className="mt-1 size-2 shrink-0 rounded-full"
+                style={{
+                  background: portfolioTreeTone(project, maxAmount).color,
+                }}
+              />
+              <span className="min-w-0">
+                <span className="block leading-relaxed font-medium break-words">
+                  {project.project}
+                </span>
+                <span className="mt-1 block text-[10px] text-slate-400">
+                  {project.company} / {project.work}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       {focused && (
         <PortfolioTreeReadout
           key={focused.project.key}

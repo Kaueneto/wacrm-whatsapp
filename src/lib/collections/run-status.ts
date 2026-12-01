@@ -25,6 +25,7 @@ export const syncPhases = {
   discovering: 'Localizando contratos no UAU',
   reconciling: 'Conferindo contratos no UAU',
   calculating: 'Atualizando valores das parcelas',
+  attendances: 'Atualizando o histórico de atendimentos dos clientes',
   applying: 'Aplicando o lote completo',
   completed: 'Importação concluída',
   failed: 'Importação interrompida',
@@ -36,6 +37,7 @@ export type SyncMetrics = Partial<
     | 'discoveryMs'
     | 'reconciliationMs'
     | 'financialMs'
+    | 'attendanceMs'
     | 'writeMs'
     | 'applyMs',
     number

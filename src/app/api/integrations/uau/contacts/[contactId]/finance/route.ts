@@ -25,6 +25,8 @@ import {
   saveContactUauLink,
 } from '@/lib/uau/contact-link-store';
 import { readUauLinkSuggestion } from '@/lib/uau/link-suggestion';
+import { supabaseAdmin } from '@/lib/ai/admin-client';
+import { saveCustomerAttendances } from '@/lib/collections/attendance-store';
 
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ contactId: string }> };
@@ -98,12 +100,28 @@ async function readSaved(
               'A conexão UAU mudou. Confira o vínculo e tente novamente.',
               409
             );
-          return loadContactFinance(
+          const attemptedAt = new Date().toISOString();
+          const finance = await loadContactFinance(
             read,
             decrypt(link.document_encrypted),
             link.person_id,
             selectedKey
           );
+          // Reuse this existing single-customer read for the portfolio cache.
+          // Cache availability must never change the outcome of a finance read.
+          try {
+            await saveCustomerAttendances(
+              supabaseAdmin(),
+              auth.accountId,
+              revision,
+              link.person_id,
+              attemptedAt,
+              finance.attendances
+            );
+          } catch {
+            /* The import worker will refresh the persisted snapshot. */
+          }
+          return finance;
         }),
       force
     ));
@@ -126,7 +144,8 @@ export async function POST(request: Request, context: Context) {
     const body = await request.json().catch(() => null);
     if (body?.action === 'suggestion') {
       const suggestion = readUauLinkSuggestion(body.token, {
-        accountId: auth.accountId, contactId: auth.contactId,
+        accountId: auth.accountId,
+        contactId: auth.contactId,
         revision: await getUauConnectionRevision(auth.accountId),
       });
       return respond({ suggestion });
@@ -143,11 +162,20 @@ export async function POST(request: Request, context: Context) {
       throw new UauError('Consulta inválida.', 400);
     const cpf = normalizeCpf(body.cpf);
     return await withUauReadSession(auth.accountId, async (read, revision) => {
-      const suggestion = body.suggestionToken === undefined ? null : readUauLinkSuggestion(body.suggestionToken, {
-        accountId: auth.accountId, contactId: auth.contactId, revision,
-      });
+      const suggestion =
+        body.suggestionToken === undefined
+          ? null
+          : readUauLinkSuggestion(body.suggestionToken, {
+              accountId: auth.accountId,
+              contactId: auth.contactId,
+              revision,
+            });
       const candidates = await findUauCustomers(read, cpf);
-      return respond({ candidates: suggestion ? candidates.filter(person => person.id === suggestion.personId) : candidates });
+      return respond({
+        candidates: suggestion
+          ? candidates.filter((person) => person.id === suggestion.personId)
+          : candidates,
+      });
     });
   } catch (error) {
     return failed(error);
@@ -164,13 +192,28 @@ export async function PUT(request: Request, context: Context) {
     return await withUauReadSession(auth.accountId, async (read, revision) => {
       if (body.suggestionToken !== undefined) {
         const suggestion = readUauLinkSuggestion(body.suggestionToken, {
-          accountId: auth.accountId, contactId: auth.contactId, revision,
+          accountId: auth.accountId,
+          contactId: auth.contactId,
+          revision,
         });
         if (body.personId !== suggestion.personId)
-          throw new UauError('O cadastro selecionado não corresponde à sugestão.', 409);
-        const existing = await getContactUauLink(auth.accountId, auth.contactId);
-        if (existing && existing.connection_revision === revision && existing.person_id !== suggestion.personId)
-          throw new UauError('Este contato já tem outro vínculo UAU. Atualize o painel e confira antes de alterar.', 409);
+          throw new UauError(
+            'O cadastro selecionado não corresponde à sugestão.',
+            409
+          );
+        const existing = await getContactUauLink(
+          auth.accountId,
+          auth.contactId
+        );
+        if (
+          existing &&
+          existing.connection_revision === revision &&
+          existing.person_id !== suggestion.personId
+        )
+          throw new UauError(
+            'Este contato já tem outro vínculo UAU. Atualize o painel e confira antes de alterar.',
+            409
+          );
       }
       const person = (await findUauCustomers(read, cpf)).find(
         (person) => person.id === body.personId

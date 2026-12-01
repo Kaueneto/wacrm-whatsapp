@@ -8,7 +8,10 @@ import {
 import { UauError } from '@/lib/uau/client';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
-import { portfolioRunStatus } from '@/lib/collections/run-status';
+import {
+  portfolioRunStatus,
+  type PortfolioRunStatus,
+} from '@/lib/collections/run-status';
 import { enqueuePortfolioSync } from '@/lib/collections/sync-queue';
 const headers = { 'Cache-Control': 'no-store' };
 export const runtime = 'nodejs';
@@ -23,16 +26,34 @@ export async function GET(request: Request) {
     const revision = await getUauConnectionRevision(accountId);
     if (!revision)
       return Response.json({ contracts: [], run: null }, { headers });
-    const { data: storedRun, error } = await supabase
-      .from('collection_sync_runs')
-      .select(
-        'id,state,started_at,finished_at,expires_at,error,total_contracts,origin,phase,attempts,heartbeat_at,last_progress_at,prepared_contracts,metrics,available_at,processing_started_at'
-      )
-      .eq('account_id', accountId)
-      .eq('source_revision', revision)
-      .order('started_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const baseColumns =
+      'id,state,started_at,finished_at,expires_at,error,total_contracts';
+    const progressColumns =
+      'origin,phase,attempts,heartbeat_at,last_progress_at,prepared_contracts,metrics,available_at,processing_started_at';
+    const readLatestRun = (columns: string) =>
+      supabase
+        .from('collection_sync_runs')
+        .select(columns)
+        .eq('account_id', accountId)
+        .eq('source_revision', revision)
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .returns<(PortfolioRunStatus & { prepared_contracts?: number })[]>()
+        .maybeSingle();
+    let result = await readLatestRun(`${baseColumns},${progressColumns}`);
+    // Migration 122 adds progress fields. Keep existing portfolios readable
+    // while the application and database are being deployed separately.
+    if (
+      result.error &&
+      ['42703', 'PGRST204'].includes(result.error.code) &&
+      progressColumns
+        .split(',')
+        .some((column) =>
+          new RegExp(`\\b${column}\\b`).test(result.error!.message)
+        )
+    )
+      result = await readLatestRun(baseColumns);
+    const { data: storedRun, error } = result;
     if (error)
       throw new UauError(
         'Não foi possível ler o histórico de importações.',
@@ -69,6 +90,7 @@ export async function GET(request: Request) {
     );
     return Response.json(
       {
+        revision,
         contracts: contracts.filter((c) =>
           projectInScope(settings.setup, c.company, c.work)
         ),

@@ -51,8 +51,7 @@ const stateColors: Record<FinancialState, string> = {
   cancelled: '#a78bfa',
   excluded: '#94a3b8',
 };
-const panel =
-  'border-border/70 bg-card min-w-0 rounded-2xl border p-5 shadow-sm';
+const panel = 'bg-muted/30 min-w-0 rounded-2xl p-5';
 
 function NeonBarChart({
   entries,
@@ -318,7 +317,7 @@ export function PortfolioAnalytics({
         </p>
       )}
       <div className="grid gap-3 lg:grid-cols-3">
-        <div className="border-border bg-muted/20 rounded-xl border p-4">
+        <div className="bg-muted/40 min-w-0 rounded-xl p-4">
           <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <Layers3 className="size-4" />
             Concentração por obra
@@ -334,24 +333,33 @@ export function PortfolioAnalytics({
               : 'Nenhuma obra com saldo vencido operacional no recorte.'}
           </p>
         </div>
-        <div className="rounded-xl border border-red-500/15 bg-red-500/5 p-4">
+        <div className="min-w-0 rounded-xl bg-red-500/5 p-4">
           <p className="text-muted-foreground text-xs">
-            Contratos com 55+ dias de atraso
+            Principal em contratos com 55+ dias de atraso
           </p>
-          <p className="mt-2 text-lg font-semibold text-red-700 dark:text-red-300">
+          <p className="mt-2 text-lg font-semibold break-words text-red-700 tabular-nums dark:text-red-300">
             {money(analysis.lateCents)}
           </p>
           <p className="text-muted-foreground mt-1 text-xs">
-            {analysis.lateContracts} contrato(s) ·{' '}
+            {analysis.lateContracts} de {analysis.overdueContracts} contratos em
+            atraso no recorte.
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
+            Esse grupo concentra{' '}
             {percent(
               analysis.overdueCents
                 ? analysis.lateCents / analysis.overdueCents
                 : 0
             )}{' '}
-            do principal vencido.
+            do principal vencido: {money(analysis.lateCents)} de{' '}
+            {money(analysis.overdueCents)}.
+          </p>
+          <p className="text-muted-foreground mt-2 text-xs">
+            O atraso considera a parcela vencida mais antiga. O valor soma todo
+            o principal vencido desses contratos.
           </p>
         </div>
-        <div className="rounded-xl border border-amber-500/15 bg-amber-500/5 p-4">
+        <div className="min-w-0 rounded-xl bg-amber-500/5 p-4">
           <p className="text-muted-foreground flex items-center gap-2 text-xs">
             <CircleAlert className="size-4" />
             Atenção antes da cobrança

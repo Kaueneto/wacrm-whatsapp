@@ -17,6 +17,7 @@ import { validatePortfolioRows } from './query-validation';
 import { createSyncProgress, failPortfolioSync } from './sync-progress';
 import { snapshotFromUau, collectionEvents } from './reconcile';
 import type { CollectionSnapshot, CollectionSummary } from './portfolio-types';
+import { syncCustomerAttendances } from './attendance-store';
 
 export interface SyncRun {
   id: string;
@@ -142,7 +143,7 @@ export async function readPortfolioCards(
   setup?: PortfolioSetup
 ): Promise<CollectionSummary[]> {
   const projection =
-    'key:data->>key,company:data->>company,work:data->>work,sale:data->sale,customer:data->>customer,project:data->>project,unit:data->>unit,referenceDate:data->>referenceDate,state:data->>state,delay:data->delay,overdueCents:data->overdueCents,openCents:data->openCents,overdueCount:data->overdueCount,cancellationDate:data->cancellationDate,stageId:data->stageId,ruleName:data->>ruleName,reason:data->reason,calculated:data->calculated';
+    'key:data->>key,customerId:data->customerId,company:data->>company,work:data->>work,sale:data->sale,customer:data->>customer,project:data->>project,unit:data->>unit,referenceDate:data->>referenceDate,state:data->>state,delay:data->delay,overdueCents:data->overdueCents,openCents:data->openCents,overdueCount:data->overdueCount,cancellationDate:data->cancellationDate,stageId:data->stageId,ruleName:data->>ruleName,reason:data->reason,calculated:data->calculated';
   const result: CollectionSummary[] = [];
   for (let start = 0; start < 100000; start += 1000) {
     let query = db
@@ -225,6 +226,7 @@ export async function executePortfolioSync(
         });
     await progress.phase('reconciling', targets.size);
     let staged = 0;
+    const attendanceCustomers = new Set<number>();
     async function stage(snapshots: CollectionSnapshot[]) {
       if (!snapshots.length) return;
       await progress.measure('writeMs', async () => {
@@ -302,6 +304,9 @@ export async function executePortfolioSync(
           );
         }
       });
+      for (const snapshot of snapshots) {
+        if (snapshot.customerId) attendanceCustomers.add(snapshot.customerId);
+      }
       // Small groups bound ERP load and renew the run lease between groups.
       for (let offset = 0; offset < snapshots.length; offset += 3) {
         await progress.phase('calculating');
@@ -352,6 +357,23 @@ export async function executePortfolioSync(
     }
     for (let i = 0; i < list.length; i += 25)
       await reconcile(list.slice(i, i + 25));
+    await progress.measure('attendanceMs', () =>
+      withUauReadSession(run.account_id, async (read, revision) => {
+        if (revision !== run.source_revision)
+          throw new UauError(
+            'A conexão UAU mudou. Repita a sincronização.',
+            409
+          );
+        await syncCustomerAttendances(
+          db,
+          read,
+          run.account_id,
+          revision,
+          [...attendanceCustomers],
+          () => progress.phase('attendances', targets.size)
+        );
+      })
+    );
     if (
       (await getUauConnectionRevision(run.account_id)) !== run.source_revision
     )
