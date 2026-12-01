@@ -19,7 +19,13 @@ interface FakeState {
   existingChunkIds: string[]
   events: string[]
   insertError: unknown
+  ftsError: { code: string } | null
+  fallback: Match[]
+  fallbackError: unknown
+  fallbackAccount: string | null
 }
+
+type Match = { id: string; content: string }
 
 function makeDb() {
   const state: FakeState = {
@@ -32,6 +38,10 @@ function makeDb() {
     existingChunkIds: ['old-1', 'old-2'],
     events: [],
     insertError: null,
+    ftsError: null,
+    fallback: [],
+    fallbackError: null,
+    fallbackAccount: null,
   }
   const db = {
     rpc: (name: string) => {
@@ -39,13 +49,21 @@ function makeDb() {
       if (name === 'match_ai_knowledge_semantic')
         return Promise.resolve({ data: state.semantic, error: null })
       if (name === 'match_ai_knowledge_fts')
-        return Promise.resolve({ data: state.fts, error: null })
+        return Promise.resolve({ data: state.fts, error: state.ftsError })
       return Promise.resolve({ data: null, error: null })
     },
     from: () => ({
       // retrieveKnowledge's empty-KB count guard.
-      select: () => ({
-        eq: () => {
+      select: (columns: string) => ({
+        eq: (_column: string, accountId: string) => {
+          if (columns === 'id, content') {
+            state.fallbackAccount = accountId
+            return {
+              textSearch: () => ({
+                limit: () => Promise.resolve({ data: state.fallback, error: state.fallbackError }),
+              }),
+            }
+          }
           state.events.push('list')
           return Promise.resolve({
             count: state.chunkCount,
@@ -80,6 +98,25 @@ beforeEach(() => {
 })
 
 describe('retrieveKnowledge', () => {
+  it('recovers company facts when authenticated RPC access is denied', async () => {
+    const { db, state } = makeDb()
+    state.ftsError = { code: '42501' }
+    state.fallback = [
+      { id: 'billing', content: 'Quando pedir boleto, encaminhe ao humano.' },
+      { id: 'company', content: 'Sobre a empresa: a Horizonte Serviços oferece climatização.' },
+    ]
+    expect(await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, 'sobre a empresa', 1))
+      .toEqual(['Sobre a empresa: a Horizonte Serviços oferece climatização.'])
+    expect(state.fallbackAccount).toBe('acct')
+  })
+
+  it('surfaces a database failure instead of asking the model to answer without the base', async () => {
+    const { db, state } = makeDb()
+    state.ftsError = { code: '42501' }
+    state.fallbackError = { code: '42501' }
+    await expect(retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, 'empresa'))
+      .rejects.toMatchObject({ code: 'knowledge_unavailable', status: 503 })
+  })
   it('returns [] for an empty query without touching the DB', async () => {
     const { db, state } = makeDb()
     expect(await retrieveKnowledge(db, 'acct', { embeddingsApiKey: null }, '  ')).toEqual([])

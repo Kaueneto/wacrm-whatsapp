@@ -55,7 +55,7 @@
     "broadcasts": "Difusiones",
     "automations": "Automatizaciones",
     "flows": "Flujos",
-    "aiAgents": "Agentes de IA",
+    "aiAgents": "Asistente de IA",
     "settings": "Configuración",
     "beta": "Beta",
     "unreadConversations": "{count} {count, plural, =1 {conversación sin leer} other {conversaciones sin leer}}",
@@ -196,7 +196,8 @@
         "medianMinutes": "Tiempo desde el primer mensaje de la secuencia del cliente hasta la primera respuesta humana. La mitad de las muestras queda por debajo y la otra mitad por encima. Incluye tiempo fuera del horario laboral; sin respuestas medidas aparece “Sin muestras”.",
         "closed": "Conversaciones actualmente cerradas cuyo último cierre ocurrió durante el período, atribuidas al responsable de ese momento. No demuestra quién pulsó cerrar ni una resolución definitiva; no incluye ciclos anteriores de conversaciones reabiertas.",
         "attribution": "El equipo se reconstruye con el historial de transferencias en la fecha de cada respuesta o cierre. Sin transferencias registradas se usa el equipo de la conversación. Incluye integrantes actuales sin actividad y participantes identificados en el período; no mide inactividad ni calidad."
-      }
+      },
+      "noMetric": "Sin datos"
     },
     "agent": {
       "title": "Mi atención",
@@ -1871,7 +1872,7 @@
         "optionN": "Opción {n}",
         "routingQueueHelp": "La conversación queda sin responsable y es visible para administradores y supervisores. Los agentes no ven la cola, aunque haya un solo integrante. Para asignarla automáticamente, elige reparto por turnos o un agente específico.",
         "routingRoundRobinHelp": "Asigna automáticamente a un agente conectado del equipo. Si solo hay uno conectado, recibe la conversación. Sin agentes conectados, espera en la cola de supervisión; conectarse después no distribuye esa cola automáticamente.",
-        "aiNodeHelp": "Usa el asistente activo y la base de conocimiento de Agentes de IA. La respuesta automática general puede quedar desactivada. El flujo termina aquí y la IA atiende los siguientes mensajes de texto. Si no está disponible, deriva al equipo elegido.",
+        "aiNodeHelp": "Usa el asistente activo y la base de conocimiento de Asistente de IA. La respuesta automática general puede quedar desactivada. El flujo termina aquí y la IA atiende los siguientes mensajes de texto. Si no está disponible, deriva al equipo elegido.",
         "aiFallbackTeam": "Equipo para atención humana",
         "aiChooseTeam": "Selecciona un equipo",
         "aiWelcome": "Mensaje inicial (hasta 1024 caracteres)",
@@ -1910,9 +1911,18 @@
           "label": "Enviar archivo",
           "blurb": "Envía una imagen, video o documento"
         },
-        "collect_messages": {"label":"Collect multiple messages","blurb":"Collects text until the customer indicates they are done"},
-        "collect_file": {"label":"Receive PDF","blurb":"Waits for a PDF up to 5 MB and stores its conversation reference"},
-        "send_email": {"label":"Send email","blurb":"Sends a message and an optional PDF through Brevo"},
+        "collect_messages": {
+          "label": "Collect multiple messages",
+          "blurb": "Collects text until the customer indicates they are done"
+        },
+        "collect_file": {
+          "label": "Receive PDF",
+          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
+        },
+        "send_email": {
+          "label": "Send email",
+          "blurb": "Sends a message and an optional PDF through Brevo"
+        },
         "collect_input": {
           "label": "Capturar respuesta",
           "blurb": "Hace una pregunta y guarda la respuesta"
@@ -2609,7 +2619,7 @@
       "embeddingsHint": "Una clave de OpenAI que se usa solo para generar embeddings de tu base de conocimiento (text-embedding-3-small){sameKeyText}. Déjala en blanco para usar búsqueda por palabras clave. Bórrala para desactivar la búsqueda semántica.",
       "sameKeyText": ": puede ser la misma clave de arriba",
       "behaviour": "Comportamiento",
-      "behaviourDesc": "Cuéntale al asistente sobre tu negocio: productos, tono, qué puede y qué no puede prometer. Este contexto alimenta tanto los borradores como las respuestas automáticas.",
+      "behaviourDesc": "Define el tono y las reglas de atención. Este contexto se envía con cada respuesta, junto con los fragmentos relevantes de la base de conocimiento. El nombre, los servicios y los demás datos de la empresa pueden guardarse en la base. Guarda los cambios antes de probar.",
       "businessContext": "Contexto del negocio e instrucciones",
       "promptPlaceholder": "p. ej. Somos Acme, una tienda de equipos para café. Sé cálido y conciso. Nunca des precios ni fechas de entrega; deriva a una persona para eso.",
       "enableAssistant": "Activar asistente de IA",
@@ -2796,8 +2806,8 @@
     "unread": "Sin leer"
   },
   "Agents": {
-    "title": "Agentes de IA",
-    "description": "Tu agente de IA con clave propia: configúralo y pruébalo en el playground antes de que responda a los clientes en la bandeja de entrada.",
+    "title": "Asistente de IA",
+    "description": "Conecta un modelo por API, como Gemini, para sugerir y responder mensajes con las instrucciones y la base de conocimiento de tu empresa.",
     "tabPlayground": "Playground",
     "tabSetup": "Configuración",
     "tabUsage": "Uso",
@@ -2806,14 +2816,16 @@
       "subtitle": "— prueba respuestas como si fueras un cliente",
       "reset": "Reiniciar",
       "emptyTitle": "Envía un mensaje para ver cómo respondería tu agente.",
-      "emptyDesc": "Usa tu base de conocimiento y se comporta exactamente como el bot de respuesta automática, incluida la derivación.",
+      "emptyDesc": "Usa la configuración guardada y los fragmentos recuperados, con las mismas reglas de respuesta automática y derivación. Reinicia la conversación después de cambiar los datos de la empresa.",
       "goToSetup": "¿Aún no está configurado? Ve a Configuración",
       "handoff": "Aquí derivaría la conversación a una persona",
       "thinking": "Pensando…",
       "placeholder": "Escribe un mensaje de cliente…",
       "notConfigured": "Aún no hay un agente configurado; completa primero la Configuración.",
       "noReply": "No se pudo obtener una respuesta.",
-      "unreachable": "No se pudo conectar con el agente."
+      "unreachable": "No se pudo conectar con el agente.",
+      "knowledgeCount": "Fragmentos de la base enviados en esta respuesta: {count}.",
+      "noKnowledge": "No se enviaron fragmentos de la base en esta respuesta. Revisa los datos de la empresa en Configuración y el contenido de la base."
     },
     "usage": {
       "title": "Uso de tokens",

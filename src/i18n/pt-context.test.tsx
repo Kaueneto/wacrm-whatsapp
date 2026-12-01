@@ -119,7 +119,7 @@ describe('Portuguese messages in their UI context', () => {
     expect(html).toContain('aria-label="Usar o modo escuro"');
     expect(html).toContain('Usar o tema Azul-cobalto');
     expect(html).toContain(
-      'O padrão — transmite confiança com um toque descontraído.'
+      'O padrão da OCTA — leve, claro e focado em conversas.'
     );
     expect(html).not.toMatch(/Growth-coded|product-y|Use light|Use dark/);
   });
@@ -161,7 +161,7 @@ describe('Portuguese messages in their UI context', () => {
           translator('Handoff')
         )
       ).toBe(
-        `🤖 O agente de IA transferiu a conversa ${phrase}. Última mensagem do cliente: “help {please}”`
+        `🤖 O assistente de IA transferiu a conversa ${phrase}. Última mensagem do cliente: “help {please}”`
       );
     }
   );

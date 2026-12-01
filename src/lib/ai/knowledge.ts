@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { AiConfig } from './types'
+import { AiError, type AiConfig } from './types'
 import { chunkText } from './chunk'
 import { embedTexts, toVectorLiteral } from './embeddings'
+import { getT } from '@/lib/i18n/translate'
 
 // ============================================================
 // Knowledge base: ingest (chunk + optionally embed) and hybrid
@@ -83,9 +84,9 @@ export async function ingestDocument(
  *
  * Semantic-primary when an embeddings key is configured (embed the
  * query → cosine-nearest chunks), then topped up with lexical full-text
- * matches to fill `k`. Lexical-only when there's no key. Best-effort:
- * any failure (no KB, embedding error, RPC error) degrades to fewer or
- * zero results and never throws into the draft / auto-reply path.
+ * matches to fill `k`. Lexical-only when there's no key. An inaccessible
+ * search RPC falls back to a table search under the caller's existing RLS.
+ * Database failures must not look like an empty knowledge base to the model.
  */
 export async function retrieveKnowledge(
   db: SupabaseClient,
@@ -106,9 +107,11 @@ export async function retrieveKnowledge(
       .from('ai_knowledge_chunks')
       .select('id', { count: 'exact', head: true })
       .eq('account_id', accountId)
-    if (error || !count) return []
-  } catch {
-    return []
+    if (error) throw error
+    if (!count) return []
+  } catch (error) {
+    console.error('[ai knowledge] could not inspect knowledge base:', error)
+    throw knowledgeUnavailable()
   }
 
   const picked = new Map<string, string>() // id → content, preserves order
@@ -140,16 +143,51 @@ export async function retrieveKnowledge(
         p_query: query,
         p_match_count: k,
       })
-      if (!error && Array.isArray(data)) {
-        for (const row of data as MatchRow[]) {
+      let matches: MatchRow[] = []
+      if (error) {
+        // Migration 067 revoked authenticated EXECUTE on this RPC. The
+        // underlying chunks remain readable under RLS; never switch to an
+        // admin client to work around a user's permissions.
+        console.warn('[ai knowledge] lexical RPC unavailable; using RLS table search:', error.code)
+        const terms = [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 64)
+        if (terms.length > 0) {
+          const fallback = await db
+            .from('ai_knowledge_chunks')
+            .select('id, content')
+            .eq('account_id', accountId)
+            .textSearch('fts', terms.map((term) => `'${term}'`).join(' | '), { config: 'simple' })
+            .limit(Math.max(k, 50))
+          if (fallback.error) throw fallback.error
+          // The table API cannot order by ts_rank. Prefer coverage of distinct
+          // query terms over repetition, within a bounded candidate set.
+          const score = (content: string) => {
+            const words = new Set(content.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+            return terms.filter((term) => words.has(term)).length
+          }
+          matches = ((fallback.data ?? []) as MatchRow[])
+            .sort((a, b) => score(b.content) - score(a.content))
+        }
+      } else if (Array.isArray(data)) {
+        matches = data as MatchRow[]
+      }
+      if (matches.length > 0) {
+        for (const row of matches) {
           if (picked.size >= k) break
           if (!picked.has(row.id)) picked.set(row.id, row.content)
         }
       }
     } catch (err) {
       console.error('[ai knowledge] lexical retrieval failed:', err)
+      if (picked.size === 0) throw knowledgeUnavailable()
     }
   }
 
   return Array.from(picked.values()).slice(0, k)
+}
+
+function knowledgeUnavailable(): AiError {
+  return new AiError(getT('Api')('ai.knowledge.loadKbFailed'), {
+    code: 'knowledge_unavailable',
+    status: 503,
+  })
 }

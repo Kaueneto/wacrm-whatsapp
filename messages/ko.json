@@ -55,7 +55,7 @@
     "broadcasts": "브로드캐스트",
     "automations": "자동화",
     "flows": "플로우",
-    "aiAgents": "AI 에이전트",
+    "aiAgents": "AI 어시스턴트",
     "settings": "설정",
     "beta": "베타",
     "unreadConversations": "읽지 않은 대화 {count}건",
@@ -196,7 +196,8 @@
         "medianMinutes": "고객의 연속 메시지 중 첫 메시지부터 첫 사람 응답까지의 시간입니다. 표본의 절반은 이보다 짧고 나머지 절반은 깁니다. 근무 외 시간도 포함되며 표본이 없으면 “표본 없음”으로 표시됩니다.",
         "closed": "현재 종료 상태이며 기간 내 마지막 종료가 발생한 대화를 당시 담당자에게 집계합니다. 종료 버튼을 누른 사람이나 최종 해결 여부를 증명하지 않으며 재개된 대화의 이전 주기는 제외됩니다.",
         "attribution": "각 응답 또는 종료 시점의 이관 기록으로 팀을 재구성합니다. 기록이 없으면 대화의 팀을 사용합니다. 현재 활동 없는 팀원과 기간 내 참여자를 포함하며 유휴 시간이나 품질을 측정하지 않습니다."
-      }
+      },
+      "noMetric": "데이터 없음"
     },
     "agent": {
       "title": "내 상담 현황",
@@ -493,7 +494,7 @@
         "replies": "답장",
         "median": "답장 중앙값",
         "teammate": "팀원",
-        "ai": "AI 에이전트",
+        "ai": "AI 어시스턴트",
         "none": "—",
         "presence": {
           "online": "온라인",
@@ -1871,7 +1872,7 @@
         "optionN": "옵션 {n}",
         "routingQueueHelp": "대화는 담당자 없이 관리자와 감독자의 대기열에 남습니다. 팀원이 한 명이어도 상담원은 대기열을 볼 수 없습니다. 자동 배정하려면 순환 배정 또는 특정 상담원을 선택하세요.",
         "routingRoundRobinHelp": "선택한 팀의 온라인 상담원에게 자동 배정합니다. 온라인 상담원이 한 명이면 해당 상담원에게 배정됩니다. 온라인 상담원이 없으면 감독자 대기열에서 기다리며, 나중에 접속해도 자동 배정되지 않습니다.",
-        "aiNodeHelp": "AI 에이전트에 설정된 활성 도우미와 지식 기반을 사용합니다. 전체 자동 응답은 꺼둘 수 있습니다. 흐름은 여기서 끝나고 AI가 다음 텍스트 메시지를 처리합니다. 사용할 수 없으면 선택한 팀으로 전달합니다.",
+        "aiNodeHelp": "AI 어시스턴트에 설정된 활성 도우미와 지식 기반을 사용합니다. 전체 자동 응답은 꺼둘 수 있습니다. 흐름은 여기서 끝나고 AI가 다음 텍스트 메시지를 처리합니다. 사용할 수 없으면 선택한 팀으로 전달합니다.",
         "aiFallbackTeam": "사람 상담 지원팀",
         "aiChooseTeam": "팀 선택",
         "aiWelcome": "시작 메시지 (최대 1024자)",
@@ -1910,9 +1911,18 @@
           "label": "미디어 보내기",
           "blurb": "이미지, 동영상, 문서를 보냅니다"
         },
-        "collect_messages": {"label":"Collect multiple messages","blurb":"Collects text until the customer indicates they are done"},
-        "collect_file": {"label":"Receive PDF","blurb":"Waits for a PDF up to 5 MB and stores its conversation reference"},
-        "send_email": {"label":"Send email","blurb":"Sends a message and an optional PDF through Brevo"},
+        "collect_messages": {
+          "label": "Collect multiple messages",
+          "blurb": "Collects text until the customer indicates they are done"
+        },
+        "collect_file": {
+          "label": "Receive PDF",
+          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
+        },
+        "send_email": {
+          "label": "Send email",
+          "blurb": "Sends a message and an optional PDF through Brevo"
+        },
         "collect_input": {
           "label": "입력 수집",
           "blurb": "질문을 하고 응답을 저장합니다"
@@ -2609,7 +2619,7 @@
       "embeddingsHint": "지식베이스를 임베딩하는 데만 사용되는 OpenAI 키입니다(text-embedding-3-small){sameKeyText}. 비워두면 키워드 검색을 사용합니다. 비우면 의미 기반 검색이 꺼집니다.",
       "sameKeyText": " — 위와 동일한 키를 사용할 수 있습니다",
       "behaviour": "동작 방식",
-      "behaviourDesc": "비즈니스에 대해 어시스턴트에게 알려주세요 — 제품, 어조, 약속해도 되는 것과 안 되는 것. 이 맥락은 초안 작성과 자동 응답 모두에 반영됩니다.",
+      "behaviourDesc": "말투와 고객 응대 규칙을 설정하세요. 이 컨텍스트는 관련 지식베이스 발췌문과 함께 모든 답변에 전송됩니다. 회사 이름, 서비스 및 기타 회사 정보는 지식베이스에 저장할 수 있습니다. 테스트 전에 변경 사항을 저장하세요.",
       "businessContext": "비즈니스 맥락 & 지침",
       "promptPlaceholder": "예: 저희는 커피 장비 매장 Acme입니다. 따뜻하고 간결하게 응대해주세요. 가격이나 배송일은 절대 언급하지 말고 사람에게 인계하세요.",
       "enableAssistant": "AI 어시스턴트 활성화",
@@ -2796,8 +2806,8 @@
     "unread": "읽지 않음"
   },
   "Agents": {
-    "title": "AI 에이전트",
-    "description": "직접 키를 가져오는 AI 에이전트입니다 — 설정을 마친 뒤, 받은 편지함에서 고객에게 답하기 전에 플레이그라운드에서 테스트해 보세요.",
+    "title": "AI 어시스턴트",
+    "description": "Gemini 같은 모델을 API로 연결하여 회사 지침과 지식베이스를 바탕으로 메시지 답변을 제안하고 전송합니다.",
     "tabPlayground": "플레이그라운드",
     "tabSetup": "설정",
     "tabUsage": "사용량",
@@ -2806,14 +2816,16 @@
       "subtitle": "— 고객 입장에서 답변을 테스트하세요",
       "reset": "초기화",
       "emptyTitle": "메시지를 보내 에이전트가 어떻게 답하는지 확인하세요.",
-      "emptyDesc": "지식베이스를 사용하며 자동 응답 봇과 똑같이 동작합니다 — 인계까지 포함해서요.",
+      "emptyDesc": "저장된 설정과 검색된 지식 발췌문을 사용하며 자동 응답 및 인계 규칙을 따릅니다. 회사 정보를 변경한 후 대화를 초기화하세요.",
       "goToSetup": "아직 설정하지 않았나요? 설정으로 이동",
       "handoff": "여기서 사람에게 인계합니다",
       "thinking": "생각 중…",
       "placeholder": "고객 메시지를 입력하세요…",
       "notConfigured": "아직 에이전트가 설정되지 않았습니다 — 먼저 설정을 완료하세요.",
       "noReply": "답변을 받을 수 없습니다.",
-      "unreachable": "에이전트에 연결할 수 없습니다."
+      "unreachable": "에이전트에 연결할 수 없습니다.",
+      "knowledgeCount": "이 답변에 전송된 지식 발췌문: {count}개.",
+      "noKnowledge": "이 답변에는 지식 발췌문이 전송되지 않았습니다. 설정의 회사 정보와 지식베이스 내용을 확인하세요."
     },
     "usage": {
       "title": "토큰 사용량",
@@ -2888,7 +2900,7 @@
     "daysAgo": "{count}일 전"
   },
   "Handoff": {
-    "summary": "🤖 AI 에이전트가 {count, plural, =0 {답변하지 않고} other {#회 답변 후}} 대화를 상담원에게 전달했습니다.",
+    "summary": "🤖 AI 어시스턴트가 {count, plural, =0 {답변하지 않고} other {#회 답변 후}} 대화를 상담원에게 전달했습니다.",
     "lastMessage": " 고객의 마지막 메시지: “{message}”"
   },
   "Metadata": {

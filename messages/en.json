@@ -55,7 +55,7 @@
     "broadcasts": "Broadcasts",
     "automations": "Automations",
     "flows": "Flows",
-    "aiAgents": "AI Agents",
+    "aiAgents": "AI Assistant",
     "settings": "Settings",
     "beta": "Beta",
     "unreadConversations": "{count} unread {count, plural, =1 {conversation} other {conversations}}",
@@ -196,7 +196,8 @@
         "medianMinutes": "Time from the first customer message in a series to the first human response. Half the samples are below this time and half above. Includes time outside working hours; without measured responses, shows “No samples”.",
         "closed": "Currently closed conversations whose latest closure occurred during the period, attributed to the assignee at that time. This does not prove who clicked close or definitive resolution; earlier cycles of reopened conversations are excluded.",
         "attribution": "The team is reconstructed from transfer history at the time of each reply or closure. Without recorded transfers, the conversation's team is used. The ranking includes current members without activity and identified participants during the period; it does not measure idleness or quality."
-      }
+      },
+      "noMetric": "No data"
     },
     "agent": {
       "title": "My support dashboard",
@@ -1871,7 +1872,7 @@
         "optionN": "Option {n}",
         "routingQueueHelp": "The conversation stays unassigned and is visible to administrators and supervisors. Agents cannot see the queue, even in a team with only one member. Choose round robin or a specific agent for automatic assignment.",
         "routingRoundRobinHelp": "Automatically assigns an online agent from the selected team. If only one agent is online, they receive the conversation. With no agents online, it waits in the supervision queue; coming online later does not automatically distribute that queue.",
-        "aiNodeHelp": "Uses the active assistant and knowledge base configured in AI Agents. Global auto-reply can stay off. This ends the flow and the assistant handles the next text messages. If unavailable, it routes to the selected team.",
+        "aiNodeHelp": "Uses the active assistant and knowledge base configured in AI Assistant. Global auto-reply can stay off. This ends the flow and the assistant handles the next text messages. If unavailable, it routes to the selected team.",
         "aiFallbackTeam": "Team for human support",
         "aiChooseTeam": "Select a team",
         "aiWelcome": "Opening message (up to 1024 characters)",
@@ -1910,9 +1911,18 @@
           "label": "Send media",
           "blurb": "Sends an image, video, or document"
         },
-        "collect_messages": {"label":"Collect multiple messages","blurb":"Collects text until the customer indicates they are done"},
-        "collect_file": {"label":"Receive PDF","blurb":"Waits for a PDF up to 5 MB and stores its conversation reference"},
-        "send_email": {"label":"Send email","blurb":"Sends a message and an optional PDF through Brevo"},
+        "collect_messages": {
+          "label": "Collect multiple messages",
+          "blurb": "Collects text until the customer indicates they are done"
+        },
+        "collect_file": {
+          "label": "Receive PDF",
+          "blurb": "Waits for a PDF up to 5 MB and stores its conversation reference"
+        },
+        "send_email": {
+          "label": "Send email",
+          "blurb": "Sends a message and an optional PDF through Brevo"
+        },
         "collect_input": {
           "label": "Collect input",
           "blurb": "Asks a question, saves the reply"
@@ -2609,7 +2619,7 @@
       "embeddingsHint": "An OpenAI key used only to embed your knowledge base (text-embedding-3-small){sameKeyText}. Leave blank to use keyword search instead. Clear it to turn semantic search off.",
       "sameKeyText": " — can be the same key as above",
       "behaviour": "Behaviour",
-      "behaviourDesc": "Tell the assistant about your business — products, tone, what it may and may not promise. This context feeds both drafts and auto-replies.",
+      "behaviourDesc": "Define the tone and customer service rules. This context is sent with every reply, together with relevant knowledge base excerpts. The company name, services, and other business facts can be stored in the knowledge base. Save changes before testing.",
       "businessContext": "Business context & instructions",
       "promptPlaceholder": "e.g. We are Acme, a coffee-equipment store. Be warm and concise. Never quote prices or delivery dates — hand off to a human for those.",
       "enableAssistant": "Enable AI assistant",
@@ -2796,8 +2806,8 @@
     "unread": "Unread"
   },
   "Agents": {
-    "title": "AI Agents",
-    "description": "Your bring-your-own-key AI agent — set it up, then test it in the playground before it replies to customers in the inbox.",
+    "title": "AI Assistant",
+    "description": "Connect a model via API, such as Gemini, to suggest and reply to messages using your business instructions and knowledge base.",
     "tabPlayground": "Playground",
     "tabSetup": "Setup",
     "tabUsage": "Usage",
@@ -2806,14 +2816,16 @@
       "subtitle": "— test replies as if you were a customer",
       "reset": "Reset",
       "emptyTitle": "Send a message to see how your agent would reply.",
-      "emptyDesc": "It uses your knowledge base and behaves exactly like the auto-reply bot — including handoff.",
+      "emptyDesc": "Uses the saved configuration and retrieved knowledge excerpts, with the same auto-reply and handoff rules. Reset the conversation after changing business details.",
       "goToSetup": "Not set up yet? Go to Setup",
       "handoff": "Would hand off to a human here",
       "thinking": "Thinking…",
       "placeholder": "Type a customer message…",
       "notConfigured": "No agent configured yet — finish Setup first.",
       "noReply": "Couldn't get a reply.",
-      "unreachable": "Couldn't reach the agent."
+      "unreachable": "Couldn't reach the agent.",
+      "knowledgeCount": "Knowledge excerpts sent for this reply: {count}.",
+      "noKnowledge": "No knowledge excerpts were sent for this reply. Check business details in Setup and the knowledge base content."
     },
     "usage": {
       "title": "Token usage",
