@@ -42,7 +42,9 @@ export async function GET(request: Request) {
     const [stored, settings] = await Promise.all([
       supabase
         .from('collection_contracts')
-        .select('data')
+        .select(
+          'customerId:data->customerId,company:data->>company,work:data->>work'
+        )
         .eq('account_id', accountId)
         .eq('source_revision', revision)
         .eq('contract_key', key)
@@ -54,7 +56,10 @@ export async function GET(request: Request) {
         { error: 'Falha ao carregar o contrato.' },
         { status: 503, headers }
       );
-    const contract = stored.data?.data as CollectionSnapshot | undefined;
+    const contract = stored.data as Pick<
+      CollectionSnapshot,
+      'customerId' | 'company' | 'work'
+    > | null;
     if (
       !contract ||
       !projectInScope(settings.setup, contract.company, contract.work)
@@ -68,8 +73,15 @@ export async function GET(request: Request) {
       Number(contract.customerId) > 0
         ? contract.customerId!
         : null;
+    // Resolve sibling contracts for this customer, never the entire portfolio.
     const cards = personId
-      ? await readPortfolioCards(supabase, accountId, revision, settings.setup)
+      ? await readPortfolioCards(
+          supabase,
+          accountId,
+          revision,
+          settings.setup,
+          personId
+        )
       : [];
     const keys = personId
       ? cards

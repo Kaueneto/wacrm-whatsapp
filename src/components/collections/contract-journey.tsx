@@ -2,13 +2,7 @@
 
 import { useState } from 'react';
 import { RuleJourney } from './rule-journey';
-import {
-  ArrowRight,
-  Compass,
-  LocateFixed,
-  Route,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, Compass, LocateFixed, Route } from 'lucide-react';
 import type { CollectionSummary } from '@/lib/collections/portfolio-types';
 import {
   stageForDelay,
@@ -99,39 +93,24 @@ export function ContractJourney({
         selectedStageId={selected?.id}
         onSelect={setPreview}
       />
-      <div className="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
-        <div className="flex items-center gap-2">
-          <Compass className="text-primary size-4" />
-          <div>
-            <p className="text-muted-foreground text-[9px] font-medium uppercase">
-              {selected?.id === current?.id
-                ? 'Enquadramento atual'
-                : 'Faixa em visualização'}
-            </p>
-            <p className="text-xs font-medium">
-              {selected?.name}
-              {selected && (
-                <span className="text-muted-foreground ml-2 font-normal">
-                  A partir de {selected.fromDay} dias
-                </span>
-              )}
-            </p>
+      {preview && selected?.id !== current?.id && (
+        <div className="border-border bg-muted/20 flex items-center gap-3 border-t px-5 py-3">
+          <div className="flex items-center gap-2">
+            <Compass className="text-primary size-4" />
+            <div>
+              <p className="text-muted-foreground text-[9px] font-medium uppercase">
+                Faixa em visualização
+              </p>
+              <p className="text-xs font-medium">{selected?.name}</p>
+            </div>
           </div>
         </div>
-        <span className="text-muted-foreground flex items-center gap-1.5 text-[10px]">
-          <Sparkles className="size-3" />
-          Selecione um marco para explorar
-        </span>
-      </div>
+      )}
       {contract.reason && (
-        <p className="px-5 pt-3 text-xs text-amber-700 dark:text-amber-300">
+        <p className="px-5 py-3 text-xs text-amber-700 dark:text-amber-300">
           {contract.reason}
         </p>
       )}
-      <p className="text-muted-foreground px-5 pt-3 pb-4 text-[10px] leading-relaxed">
-        A trilha mostra o enquadramento por atraso. Contatos e encaminhamentos
-        realizados são registrados no Histórico.
-      </p>
     </section>
   );
 }

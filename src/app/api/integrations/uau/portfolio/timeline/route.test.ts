@@ -56,7 +56,7 @@ beforeEach(() => {
     supabase: {
       from: () =>
         chain({
-          data: { data: { customerId: 7, company: '1', work: 'A' } },
+          data: { customerId: 7, company: '1', work: 'A' },
           error: null,
         }),
     },
@@ -90,6 +90,13 @@ describe('authorized cached customer timeline', () => {
     );
     expect(h.query).toHaveBeenCalledWith('account_id', 'account');
     expect(h.query).toHaveBeenCalledWith('source_revision', 'revision');
+    expect(h.cards).toHaveBeenCalledWith(
+      expect.anything(),
+      'account',
+      'revision',
+      {},
+      7
+    );
     expect(h.session).not.toHaveBeenCalled();
   });
   it('enforces authorization and contract scope before privileged reads', async () => {

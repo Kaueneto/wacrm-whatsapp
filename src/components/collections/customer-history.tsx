@@ -9,11 +9,11 @@ import {
   NotebookPen,
   UserRoundCheck,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
-  timelineSources,
   timelineTitle,
   mergeCustomerTimeline,
   type CustomerTimelineItem,
@@ -238,6 +238,15 @@ function EventDetails({
 }
 
 type Cursor = { before: string; beforeId: string };
+const sourceLabels = {
+  all: 'Todos',
+  collection: 'Régua',
+  uau: 'Atendimentos UAU',
+  service: 'Atividades',
+  broadcast: 'Envios em massa',
+  message: 'Conversas',
+  note: 'Notas',
+};
 export function CustomerHistory({
   contractKey,
   setup,
@@ -259,12 +268,16 @@ export function CustomerHistory({
       setLoading(true);
       setError('');
       try {
-        if (!cursor && source === 'all' && loadInitialPage) {
+        if (!cursor && loadInitialPage) {
           const initial = await loadInitialPage(refresh);
           if (!signal.aborted) setPage(initial);
           return;
         }
-        const params = new URLSearchParams({ contract: contractKey, source });
+        // Every page includes all origins. Changing a chip is entirely local.
+        const params = new URLSearchParams({
+          contract: contractKey,
+          source: 'all',
+        });
         if (cursor) {
           params.set('before', cursor.before);
           params.set('beforeId', cursor.beforeId);
@@ -292,40 +305,42 @@ export function CustomerHistory({
         if (!signal.aborted) setLoading(false);
       }
     },
-    [contractKey, source, loadInitialPage]
+    [contractKey, loadInitialPage]
   );
   useEffect(() => {
     const pending = new AbortController();
     controller.current = pending;
     const refresh = reload !== lastReload.current;
     lastReload.current = reload;
-    setPage(null);
     void load(null, pending.signal, refresh);
     return () => pending.abort();
   }, [load, reload]);
+  const visibleItems = (page?.items ?? []).filter(
+    (item) => source === 'all' || item.source === source
+  );
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Histórico do cliente</h3>
+        <p className="text-muted-foreground text-xs">
+          {page
+            ? `${visibleItems.length}${source === 'all' ? '' : ' de ' + page.items.length} eventos carregados`
+            : 'Histórico do cliente'}
+        </p>
         <Button
           size="sm"
           variant="ghost"
           disabled={loading}
           onClick={() => setReload((value) => value + 1)}
         >
-          Atualizar histórico salvo
+          <RefreshCw className={cn('size-3', loading && 'animate-spin')} />
+          Atualizar
         </Button>
       </div>
-      <p className="text-muted-foreground mt-1 text-xs">
-        Atendimentos UAU, conversas, envios em massa e eventos da régua em ordem
-        de data. A trilha financeira começa na primeira importação. As
-        atividades de atendimento começam quando seu registro foi ativado.
-      </p>
       <div
-        className="mt-3 flex flex-wrap gap-1"
+        className="mt-2 flex flex-wrap gap-1"
         aria-label="Origem dos eventos"
       >
-        {Object.entries(timelineSources).map(([key, label]) => (
+        {Object.entries(sourceLabels).map(([key, label]) => (
           <button
             type="button"
             key={key}
@@ -343,42 +358,39 @@ export function CustomerHistory({
         ))}
       </div>
       {page && (
-        <div className="text-muted-foreground mt-3 space-y-1 text-xs">
-          {page.attendanceUpdatedAt ? (
+        <details className="text-muted-foreground mt-3 text-[11px]">
+          <summary className="cursor-pointer">Sincronização e vínculos</summary>
+          <div className="mt-2 space-y-1">
+            {page.attendanceUpdatedAt ? (
+              <p>
+                UAU atualizado em {date(page.attendanceUpdatedAt)}.
+                {page.attendanceFailed
+                  ? ' A última atualização falhou; exibindo dados anteriores.'
+                  : ''}
+              </p>
+            ) : (
+              <p>Atendimentos UAU pendentes de importação.</p>
+            )}
+            {page.missingPerson && (
+              <p>Cliente sem código UAU. Reimporte para tentar vinculá-lo.</p>
+            )}
+            {!page.hasLinkedContact && (
+              <p>Vincule o contato no chat para incluir conversas e envios.</p>
+            )}
             <p>
-              Atendimentos UAU salvos em {date(page.attendanceUpdatedAt)}.
-              {page.attendanceFailed
-                ? ' A última atualização falhou; o histórico anterior foi preservado.'
-                : ''}
+              Trilha financeira desde a primeira importação; demais atividades
+              desde a ativação do registro.
             </p>
-          ) : (
-            <p>
-              Atendimentos UAU ainda não sincronizados. Importe a carteira para
-              carregá-los.
-            </p>
-          )}
-          {page.missingPerson && (
-            <p>
-              Contrato sem código do cliente UAU. Reimporte a carteira para
-              tentar obter o vínculo.
-            </p>
-          )}
-          {!page.hasLinkedContact && (
-            <p>
-              Sem contato do WhatsApp vinculado ao cliente UAU. Conversas e
-              envios só podem ser relacionados após confirmar esse vínculo no
-              chat.
-            </p>
-          )}
-        </div>
+          </div>
+        </details>
       )}
       {error && (
         <p role="alert" className="text-destructive mt-3 text-xs">
           {error}
         </p>
       )}
-      <ol className="mt-5">
-        {page?.items.map((item) => {
+      <ol className="mt-4">
+        {visibleItems.map((item) => {
           const { Icon, color, badge } = visuals[item.source];
           return (
             <li
@@ -399,7 +411,7 @@ export function CustomerHistory({
                   badge
                 )}
               >
-                {timelineSources[item.source]}
+                {sourceLabels[item.source]}
               </span>
               <p className="mt-1 text-sm font-medium">{timelineTitle(item)}</p>
               <time
@@ -419,12 +431,14 @@ export function CustomerHistory({
           className="text-muted-foreground mt-3 flex items-center gap-2 text-xs"
         >
           <Loader2 className="size-3 animate-spin" />
-          Lendo histórico salvo…
+          {page ? 'Carregando eventos…' : 'Carregando histórico…'}
         </p>
       )}
-      {page && !loading && !page.items.length && (
+      {page && !loading && !visibleItems.length && (
         <p className="text-muted-foreground text-xs">
-          Nenhum evento desta origem registrado.
+          {page.next
+            ? 'Nenhum evento desta origem nas páginas carregadas.'
+            : 'Nenhum evento desta origem registrado.'}
         </p>
       )}
       {page?.next && (
@@ -437,7 +451,7 @@ export function CustomerHistory({
               void load(page.next, controller.current.signal);
           }}
         >
-          Carregar eventos anteriores
+          Carregar anteriores
         </Button>
       )}
     </section>

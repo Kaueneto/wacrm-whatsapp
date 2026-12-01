@@ -141,6 +141,20 @@ beforeEach(() => {
   );
 });
 describe('bounded portfolio database reads', () => {
+  it('limits timeline sibling reads to the authorized UAU customer in the database', async () => {
+    const h = harness([]);
+    await readPortfolioCards(
+      mocked.admin() as SupabaseClient,
+      'account',
+      'revision',
+      h.job.setup,
+      7
+    );
+    expect(h.chain.eq).toHaveBeenCalledWith('data->>customerId', '7');
+    expect(h.chain.eq).toHaveBeenCalledWith('account_id', 'account');
+    expect(h.chain.eq).toHaveBeenCalledWith('source_revision', 'revision');
+    expect(h.chain.in).toHaveBeenCalledWith('data->>company', ['900']);
+  });
   it.each(['snapshots', 'cards'])(
     'reads every %s page without exceeding the database payload budget',
     async (kind) => {

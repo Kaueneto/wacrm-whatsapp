@@ -267,7 +267,6 @@ export function RealContractDetails({
               </div>
             ))}
           </div>
-          <ContractJourney contract={details ?? contract} setup={setup} />
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <span className="flex items-center gap-1.5">
               <CalendarDays className="size-3.5" />
@@ -396,6 +395,7 @@ export function RealContractDetails({
               </p>
             )}
           </section>
+          <ContractJourney contract={details ?? contract} setup={setup} />
           {details?.state === 'review' &&
             details.reason ===
               'Situação do contrato ou das parcelas precisa de conferência.' &&

@@ -143,7 +143,8 @@ export async function readPortfolioCards(
   db: SupabaseClient,
   accountId: string,
   revision: string,
-  setup?: PortfolioSetup
+  setup?: PortfolioSetup,
+  customerId?: number
 ): Promise<CollectionSummary[]> {
   const projection =
     'key:data->>key,customerId:data->customerId,company:data->>company,work:data->>work,sale:data->sale,customer:data->>customer,project:data->>project,unit:data->>unit,referenceDate:data->>referenceDate,state:data->>state,delay:data->delay,overdueCents:data->overdueCents,openCents:data->openCents,overdueCount:data->overdueCount,cancellationDate:data->cancellationDate,stageId:data->stageId,ruleName:data->>ruleName,reason:data->reason,calculated:data->calculated';
@@ -157,6 +158,8 @@ export async function readPortfolioCards(
       .select(projection)
       .eq('account_id', accountId)
       .eq('source_revision', revision);
+    if (customerId !== undefined)
+      query = query.eq('data->>customerId', String(customerId));
     if (setup?.scope.mode === 'selected')
       query = query.in('data->>company', [
         ...new Set(setup.scope.projects.map((project) => project.company)),
