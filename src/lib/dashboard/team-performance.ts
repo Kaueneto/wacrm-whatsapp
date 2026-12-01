@@ -6,6 +6,7 @@ export interface PerformanceMetrics {
   replySamples: number;
   medianMinutes: number | null;
   closed: number;
+  closedBy: number;
 }
 export interface PerformanceMember extends PerformanceMetrics {
   userId: string;
@@ -34,6 +35,7 @@ export const performanceMetrics = [
   'messages',
   'replySamples',
   'closed',
+  'closedBy',
   'medianMinutes',
 ] as const;
 export type PerformanceMetric = (typeof performanceMetrics)[number];

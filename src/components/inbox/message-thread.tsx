@@ -40,7 +40,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageBubble } from "./message-bubble";
 import { MessageActions } from "./message-actions";
 import { MediaLightbox } from "./media-lightbox";
@@ -70,6 +69,9 @@ import {
 } from "@/lib/inbox/business-reaction";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useServiceEvents } from '@/hooks/use-service-events';
+import { threadTimeline, type ThreadEntry } from '@/lib/inbox/service-events';
+import { ServiceEventMarker } from './service-event-marker';
 import {
   confirmedSendUpdate,
   isTempMessage,
@@ -138,17 +140,17 @@ function formatDateSeparator(dateStr: string, t: ReturnType<typeof useTranslatio
   return date.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric" });
 }
 
-function groupMessagesByDate(messages: Message[]) {
-  const groups: { date: string; messages: Message[] }[] = [];
+function groupMessagesByDate(entries: ThreadEntry[]) {
+  const groups: { date: string; entries: ThreadEntry[] }[] = [];
   let currentDate = "";
 
-  for (const msg of messages) {
+  for (const msg of entries) {
     const day = format(new Date(msg.created_at), "yyyy-MM-dd");
     if (day !== currentDate) {
       currentDate = day;
-      groups.push({ date: msg.created_at, messages: [msg] });
+      groups.push({ date: msg.created_at, entries: [msg] });
     } else {
-      groups[groups.length - 1].messages.push(msg);
+      groups[groups.length - 1].entries.push(msg);
     }
   }
 
@@ -186,6 +188,7 @@ export function MessageThread({
   onToggleContactPanel,
 }: MessageThreadProps) {
   const t = useTranslations("Inbox.messageThread");
+  const tHistory = useTranslations('Inbox.serviceHistory');
   const locale = useLocale();
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
@@ -335,6 +338,8 @@ export function MessageThread({
   });
 
   const conversationId = conversation?.id;
+  const serviceHistory = useServiceEvents(conversationId, resyncToken);
+  const timeline = useMemo(() => threadTimeline(messages, serviceHistory.events), [messages, serviceHistory.events]);
   if (loadedConversationId !== null && loadedConversationId !== conversationId) {
     setLoadedConversationId(null);
   }
@@ -342,8 +347,8 @@ export function MessageThread({
     setOlderPages(null);
   }
   const initialLoading = loadedConversationId !== conversationId && messages.length === 0;
-  const firstMessageId = messages[0]?.id;
-  const lastMessageId = messages.at(-1)?.id;
+  const firstMessageId = timeline[0]?.id;
+  const lastMessageId = timeline.at(-1)?.id;
   const hasUnread = (conversation?.unread_count ?? 0) > 0;
   const hasOlderMessages =
     !!olderPages && olderPages.conversationId === conversationId && olderPages.hasOlder;
@@ -920,7 +925,7 @@ export function MessageThread({
         preview: buildReplyPreview(msg, tQuote),
       });
     },
-    [authorLabelFor],
+    [authorLabelFor, tQuote],
   );
 
   // Single reaction-set primitive. emoji === "" removes; otherwise adds/swaps.
@@ -1026,7 +1031,7 @@ export function MessageThread({
   }
 
   const displayName = contact.name || contactHandle(contact);
-  const messageGroups = groupMessagesByDate(messages);
+  const messageGroups = groupMessagesByDate(timeline);
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1233,11 +1238,18 @@ export function MessageThread({
 
       {/* Messages Area */}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4">
+        <details className="mb-4 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">{tHistory('statusGuide')}</summary>
+          <div className="mt-2 space-y-1 rounded-lg bg-background/75 p-3 leading-relaxed">
+            <p>{tHistory('openDefinition')}</p><p>{tHistory('pendingDefinition')}</p><p>{tHistory('closedDefinition')}</p><p>{tHistory('windowDefinition')}</p>
+          </div>
+        </details>
+        {serviceHistory.failed && <p role="status" className="mb-3 text-center text-xs text-muted-foreground">{tHistory('unavailable')}</p>}
         {initialLoading ? (
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : timeline.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
             <p className="text-xs text-muted-foreground">
@@ -1249,6 +1261,7 @@ export function MessageThread({
           </div>
         ) : (
           <div className="w-full space-y-4">
+            {serviceHistory.hasOlder && <div className="flex justify-center"><Button variant="ghost" size="sm" disabled={serviceHistory.loadingOlder} onClick={() => void serviceHistory.loadOlder(() => { const el=scrollRef.current; if(el) scrollAnchorRef.current={scrollHeight:el.scrollHeight,scrollTop:el.scrollTop}; })}>{tHistory('loadOlder')}</Button></div>}
             {hasOlderMessages && onOlderMessagesLoaded && (
               <div className="flex justify-center">
                 <Button
@@ -1271,7 +1284,10 @@ export function MessageThread({
                 </div>
                 {/* Messages */}
                 <div className="space-y-1">
-                  {group.messages.map((msg, index) => {
+                  {group.entries.map((entry, index) => {
+                    if (entry.kind === 'event') return <ServiceEventMarker key={`service-${entry.id}`} event={entry.event} />;
+                    const msg = entry.message;
+                    const previous = group.entries[index - 1];
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
                       : null;
@@ -1295,10 +1311,7 @@ export function MessageThread({
                       <MessageActions
                         key={msg.id}
                         message={msg}
-                        startsGroup={index > 0 && (
-                          group.messages[index - 1].sender_type !== msg.sender_type ||
-                          new Date(msg.created_at).getTime() - new Date(group.messages[index - 1].created_at).getTime() > 5 * 60 * 1000
-                        )}
+                        startsGroup={index > 0 && (previous.kind === 'event' || previous.message.sender_type !== msg.sender_type || new Date(msg.created_at).getTime() - new Date(previous.created_at).getTime() > 5 * 60 * 1000)}
                         onReply={() => handleStartReply(msg)}
                         onReact={(emoji) => {
                           if (emoji) void postReaction(msg.id, emoji);

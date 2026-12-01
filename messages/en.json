@@ -142,6 +142,8 @@
   },
   "Dashboard": {
     "performance": {
+      "respondedHint": "Counts replies in open, pending or closed conversations; completion is not required.",
+      "closureHint": "Counts the recorded closer. History from before activation has no verified closure author.",
       "title": "Team performance",
       "memberScope": "Follow your teams and your position among teammates.",
       "departmentScope": "Compare teams in your department and explore each ranking.",
@@ -171,6 +173,7 @@
       "definitions": "How these metrics are calculated",
       "metrics": {
         "attended": "Conversations answered",
+        "closedBy": "Closures performed",
         "messages": "Messages sent",
         "replySamples": "Customer responses",
         "closed": "Closed while responsible",
@@ -178,6 +181,7 @@
       },
       "definitionLabels": {
         "attended": "Conversations answered",
+        "closedBy": "Closures performed",
         "messages": "Messages sent",
         "replySamples": "Customer responses",
         "medianMinutes": "Median response time",
@@ -185,7 +189,8 @@
         "attribution": "Team and period"
       },
       "definitionsText": {
-        "attended": "Distinct conversations with a human message sent during the period. A conversation handled by two people counts for both; the team total counts it only once.",
+        "closedBy": "Closure actions with an author recorded in the internal history. Counts the person who closed it, even when someone else was assigned. Reopening does not erase earlier closures. Automation and actions without a human author are excluded. Authorship before history activation is unavailable.",
+        "attended": "Distinct conversations with a human message sent during the period. Includes open, pending and closed conversations: closure is not required. A conversation handled by two people counts for both; the team total counts it only once.",
         "messages": "Human messages sent during the period, including follow-ups. AI, automations and failed sends are excluded. More messages alone do not mean better service.",
         "replySamples": "The first human reply after a series of customer messages. Consecutive agent follow-ups do not create additional samples.",
         "medianMinutes": "Time from the first customer message in a series to the first human response. Half the samples are below this time and half above. Includes time outside working hours; without measured responses, shows “No samples”.",
@@ -562,6 +567,31 @@
     }
   },
   "Inbox": {
+    "serviceHistory": {
+      "statusGuide": "What does each status mean?",
+      "openDefinition": "Open: the attendance has not been closed. It may be queued or already assigned; claiming it keeps it open.",
+      "pendingDefinition": "Pending: marked for a later action or resolution. It does not mean it has been claimed and, by itself, does not identify whether the customer or team is expected to act.",
+      "closedDefinition": "Closed: a person or automation ended the attendance. The history shows who performed the action; closure alone does not prove the issue was resolved.",
+      "windowDefinition": "Closing does not restart or cancel the messaging window. Text messaging remains subject to the time calculated from the customer's last message.",
+      "unavailable": "Could not load attendance records. Messages remain available; try refreshing the conversation.",
+      "loadOlder": "Show earlier attendance records",
+      "unknownUser": "Unidentified user",
+      "system": "System",
+      "noTeam": "No team",
+      "internal": "Internal record",
+      "events": {
+        "opened": "Attendance started",
+        "claimed": "{agent} claimed the attendance",
+        "assigned": "{actor} assigned the attendance to {agent}",
+        "transferred": "{actor} transferred the attendance from {previous} to {agent}",
+        "unassigned": "{actor} removed {previous} as the assignee",
+        "team_changed": "{actor} routed the attendance from {oldTeam} to {team}",
+        "pending": "{actor} marked the attendance as pending",
+        "resumed": "{actor} marked the attendance as open",
+        "closed": "{actor} closed the attendance",
+        "reopened": "{actor} reopened the attendance"
+      }
+    },
     "page": {
       "whatsappNotConnected": "WhatsApp® is not connected. Go to Settings to connect your account."
     },

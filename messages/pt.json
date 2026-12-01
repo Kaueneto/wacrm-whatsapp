@@ -142,6 +142,8 @@
   },
   "Dashboard": {
     "performance": {
+      "respondedHint": "Conta respostas em conversas abertas, pendentes ou fechadas; não exige conclusão.",
+      "closureHint": "Conta quem encerrou, com autoria registrada. O histórico anterior à ativação não tem autoria comprovada.",
       "title": "Desempenho das equipes",
       "memberScope": "Acompanhe suas equipes e sua posição entre os atendentes.",
       "departmentScope": "Compare as equipes do seu departamento e explore cada ranking.",
@@ -170,14 +172,16 @@
       "unassignedClosures": "{count, plural, one {# encerrado sem responsável: incluído no total da equipe.} other {# encerrados sem responsável: incluídos no total da equipe.}}",
       "definitions": "Como os indicadores são calculados",
       "metrics": {
-        "attended": "Atendimentos respondidos",
+        "attended": "Conversas respondidas",
+        "closedBy": "Encerramentos realizados",
         "messages": "Mensagens enviadas",
         "replySamples": "Respostas ao cliente",
         "closed": "Encerrados sob responsabilidade",
         "medianMinutes": "Tempo mediano de resposta"
       },
       "definitionLabels": {
-        "attended": "Atendimentos respondidos",
+        "attended": "Conversas respondidas",
+        "closedBy": "Encerramentos realizados",
         "messages": "Mensagens enviadas",
         "replySamples": "Respostas ao cliente",
         "medianMinutes": "Mediana de resposta",
@@ -185,7 +189,8 @@
         "attribution": "Equipe e período"
       },
       "definitionsText": {
-        "attended": "Conversas diferentes com mensagem humana enviada no período. Uma conversa atendida por duas pessoas conta para ambas; o total da equipe conta essa conversa uma só vez.",
+        "closedBy": "Ações de encerramento com autoria registrada no histórico interno. Conta quem encerrou, mesmo que outra pessoa estivesse responsável. Reabrir não apaga o encerramento anterior. Automação e ações sem autor humano ficam fora deste ranking. Antes da ativação do histórico, a autoria não está disponível.",
+        "attended": "Conversas diferentes com mensagem humana enviada no período. Inclui abertas, pendentes e fechadas: não exige encerramento. Uma conversa atendida por duas pessoas conta para ambas; o total da equipe conta essa conversa uma só vez.",
         "messages": "Mensagens humanas enviadas no período, incluindo complementos. IA, automações e envios com falha ficam fora. Mais mensagens não significam, por si só, melhor atendimento.",
         "replySamples": "Primeira resposta humana após uma sequência de mensagens do cliente. Complementos seguidos do atendente não criam novas amostras.",
         "medianMinutes": "Tempo entre a primeira mensagem da sequência do cliente e a primeira resposta humana. Metade das amostras ficou abaixo desse tempo e metade acima. Inclui o tempo fora do expediente; sem respostas medidas, aparece “Sem amostra”.",
@@ -562,6 +567,31 @@
     }
   },
   "Inbox": {
+    "serviceHistory": {
+      "statusGuide": "O que significa cada estado?",
+      "openDefinition": "Aberto: atendimento ainda não encerrado. Pode estar na fila ou já ter um responsável; assumir o atendimento o mantém aberto.",
+      "pendingDefinition": "Pendente: atendimento marcado para uma tratativa ou resolução posterior. Não significa que foi assumido e não informa, sozinho, se estamos aguardando o cliente ou a equipe.",
+      "closedDefinition": "Fechado: alguém ou uma automação encerrou o atendimento. O histórico mostra quem realizou a ação; encerramento não comprova, por si só, que o problema foi resolvido.",
+      "windowDefinition": "Encerrar não reinicia nem cancela a janela de mensagens. O envio de texto continua sujeito ao prazo calculado a partir da última mensagem do cliente.",
+      "unavailable": "Não foi possível carregar os registros de atendimento. As mensagens continuam disponíveis; tente atualizar a conversa.",
+      "loadOlder": "Mostrar registros anteriores de atendimento",
+      "unknownUser": "Usuário não identificado",
+      "system": "Sistema",
+      "noTeam": "Sem equipe",
+      "internal": "Registro interno",
+      "events": {
+        "opened": "Atendimento iniciado",
+        "claimed": "{agent} assumiu o atendimento",
+        "assigned": "{actor} atribuiu o atendimento a {agent}",
+        "transferred": "{actor} transferiu o atendimento de {previous} para {agent}",
+        "unassigned": "{actor} removeu {previous} da responsabilidade pelo atendimento",
+        "team_changed": "{actor} encaminhou o atendimento de {oldTeam} para {team}",
+        "pending": "{actor} marcou o atendimento como pendente",
+        "resumed": "{actor} marcou o atendimento como aberto",
+        "closed": "{actor} encerrou o atendimento",
+        "reopened": "{actor} reabriu o atendimento"
+      }
+    },
     "page": {
       "whatsappNotConnected": "O WhatsApp® não está conectado. Vá em Configurações para conectar sua conta."
     },

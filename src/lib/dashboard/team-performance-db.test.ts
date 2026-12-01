@@ -27,6 +27,27 @@ beforeAll(async () => {
   await db.exec(
     readFileSync('supabase/migrations/123_team_performance.sql', 'utf8')
   );
+  await db.exec(
+    `create table conversation_service_events(account_id uuid,team_id uuid,kind text,actor_user_id uuid,actor_name text,created_at timestamptz);`
+  );
+  await db.exec(
+    readFileSync(
+      'supabase/migrations/127_team_performance_closures.sql',
+      'utf8'
+    )
+  );
+  for (const [account, team, user, name] of [
+    [10, 101, 3, 'Agent 3'],
+    [10, 101, 3, 'Agent 3'],
+    [10, 101, 4, 'Agent 4'],
+    [10, 101, 99, 'Ex-integrante'],
+    [10, 101, null, null],
+    [11, 111, 9, 'Agent 9'],
+  ] as const)
+    await db.query(
+      "insert into conversation_service_events values($1,$2,'closed',$3,$4,now()-interval '2 days')",
+      [id(account), id(team), user ? id(user) : null, name]
+    );
   for (const [n, account, role] of [
     [1, 10, 'owner'],
     [2, 10, 'supervisor'],
@@ -257,5 +278,20 @@ it('validates periods and caller role and preserves null for missing samples', a
   await db.exec('reset role;set role anon');
   await expect(db.query('select team_performance(7)')).rejects.toMatchObject({
     code: '42501',
+  });
+});
+it('counts actual closure authors and repeated cycles separately from current closed assignees', async () => {
+  const team = (await load()).teams.find((t) => t.id === id(101))!;
+  expect(team.closed).toBe(3);
+  expect(team.closedBy).toBe(4); // Automatic closure is excluded from human rankings.
+  expect(team.members.find((m) => m.userId === id(3))!.closedBy).toBe(2);
+  expect(team.members.find((m) => m.userId === id(4))).toMatchObject({
+    closed: 2,
+    closedBy: 1,
+  });
+  expect(team.members.find((m) => m.userId === id(99))).toMatchObject({
+    name: 'Ex-integrante',
+    closedBy: 1,
+    currentMember: false,
   });
 });

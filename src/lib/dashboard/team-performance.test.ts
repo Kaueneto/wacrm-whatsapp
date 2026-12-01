@@ -11,6 +11,7 @@ const row = (
   messages: attended,
   replySamples: medianMinutes === null ? 0 : 1,
   closed: 0,
+  closedBy: 0,
 });
 it('sorts volume descending, shares tied positions, and leaves its input unchanged', () => {
   const rows = [

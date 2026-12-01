@@ -142,6 +142,8 @@
   },
   "Dashboard": {
     "performance": {
+      "respondedHint": "Cuenta respuestas en conversaciones abiertas, pendientes o cerradas; no exige finalización.",
+      "closureHint": "Cuenta al autor registrado del cierre. El historial previo a la activación no tiene autoría comprobada.",
       "title": "Desempeño de los equipos",
       "memberScope": "Consulta tus equipos y tu posición entre los agentes.",
       "departmentScope": "Compara los equipos de tu departamento y explora cada clasificación.",
@@ -170,14 +172,16 @@
       "unassignedClosures": "{count, plural, one {# conversación cerrada sin responsable incluida en el total.} other {# conversaciones cerradas sin responsable incluidas en el total.}}",
       "definitions": "Cómo se calculan los indicadores",
       "metrics": {
-        "attended": "Conversaciones atendidas",
+        "attended": "Conversaciones respondidas",
+        "closedBy": "Cierres realizados",
         "messages": "Mensajes enviados",
         "replySamples": "Respuestas al cliente",
         "closed": "Cerradas bajo responsabilidad",
         "medianMinutes": "Mediana de respuesta"
       },
       "definitionLabels": {
-        "attended": "Conversaciones atendidas",
+        "attended": "Conversaciones respondidas",
+        "closedBy": "Cierres realizados",
         "messages": "Mensajes enviados",
         "replySamples": "Respuestas al cliente",
         "medianMinutes": "Mediana de respuesta",
@@ -185,7 +189,8 @@
         "attribution": "Equipo y período"
       },
       "definitionsText": {
-        "attended": "Conversaciones distintas con mensajes humanos enviados durante el período. Si dos personas atienden una conversación, cuenta para ambas; el total del equipo la cuenta una sola vez.",
+        "closedBy": "Acciones de cierre con autor registrado en el historial interno. Cuenta a quien cerró, aunque otra persona fuera responsable. Reabrir no borra cierres anteriores. Se excluyen automatizaciones y acciones sin autor humano. No hay autoría disponible antes de activar el historial.",
+        "attended": "Conversaciones distintas con mensajes humanos enviados durante el período. Incluye abiertas, pendientes y cerradas: no exige cierre. Si dos personas atienden una conversación, cuenta para ambas; el total del equipo la cuenta una sola vez.",
         "messages": "Mensajes humanos enviados, incluidos complementos. Se excluyen IA, automatizaciones y envíos fallidos. Más mensajes no significan por sí solos mejor atención.",
         "replySamples": "Primera respuesta humana tras una secuencia de mensajes del cliente. Los mensajes consecutivos del agente no crean muestras adicionales.",
         "medianMinutes": "Tiempo desde el primer mensaje de la secuencia del cliente hasta la primera respuesta humana. La mitad de las muestras queda por debajo y la otra mitad por encima. Incluye tiempo fuera del horario laboral; sin respuestas medidas aparece “Sin muestras”.",
@@ -562,6 +567,31 @@
     }
   },
   "Inbox": {
+    "serviceHistory": {
+      "statusGuide": "¿Qué significa cada estado?",
+      "openDefinition": "Abierto: la atención todavía no se ha cerrado. Puede estar en la cola o tener responsable; asumirla la mantiene abierta.",
+      "pendingDefinition": "Pendiente: marcada para una gestión o resolución posterior. No significa que haya sido asumida y no identifica por sí sola si esperamos al cliente o al equipo.",
+      "closedDefinition": "Cerrado: una persona o automatización finalizó la atención. El historial muestra quién realizó la acción; el cierre por sí solo no demuestra que el problema se haya resuelto.",
+      "windowDefinition": "Cerrar no reinicia ni cancela la ventana de mensajes. El envío de texto sigue sujeto al plazo calculado desde el último mensaje del cliente.",
+      "unavailable": "No se pudieron cargar los registros de atención. Los mensajes siguen disponibles; intenta actualizar la conversación.",
+      "loadOlder": "Mostrar registros anteriores de atención",
+      "unknownUser": "Usuario no identificado",
+      "system": "Sistema",
+      "noTeam": "Sin equipo",
+      "internal": "Registro interno",
+      "events": {
+        "opened": "Atención iniciada",
+        "claimed": "{agent} asumió la atención",
+        "assigned": "{actor} asignó la atención a {agent}",
+        "transferred": "{actor} transfirió la atención de {previous} a {agent}",
+        "unassigned": "{actor} retiró a {previous} como responsable",
+        "team_changed": "{actor} dirigió la atención de {oldTeam} a {team}",
+        "pending": "{actor} marcó la atención como pendiente",
+        "resumed": "{actor} marcó la atención como abierta",
+        "closed": "{actor} cerró la atención",
+        "reopened": "{actor} reabrió la atención"
+      }
+    },
     "page": {
       "whatsappNotConnected": "WhatsApp® no está conectado. Ve a Configuración para conectar tu cuenta."
     },

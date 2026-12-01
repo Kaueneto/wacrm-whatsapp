@@ -157,6 +157,8 @@ export function TeamPerformanceView({
           <span>
             {t(metric === 'medianMinutes' ? 'lowerBetter' : 'higherBetter')}
           </span>
+          {metric === 'attended' && <span>{t('respondedHint')}</span>}
+          {metric === 'closedBy' && <span>{t('closureHint')}</span>}
           {data && (
             <span>
               {format.dateTime(new Date(data.periodStart), {
@@ -271,7 +273,12 @@ export function TeamPerformanceView({
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(
-                    ['attended', 'messages', 'closed', 'replySamples'] as const
+                    [
+                      'attended',
+                      'messages',
+                      'closedBy',
+                      'replySamples',
+                    ] as const
                   ).map((key) => (
                     <div key={key} className="bg-muted/40 rounded-lg p-3">
                       <p className="text-muted-foreground text-[11px]">
@@ -366,7 +373,7 @@ export function TeamPerformanceView({
                     {t('noMembers')}
                   </p>
                 )}
-                {selected.unassignedClosures > 0 && (
+                {metric === 'closed' && selected.unassignedClosures > 0 && (
                   <p className="text-muted-foreground text-xs">
                     {t('unassignedClosures', {
                       count: selected.unassignedClosures,
@@ -387,6 +394,7 @@ export function TeamPerformanceView({
                 'replySamples',
                 'medianMinutes',
                 'closed',
+                'closedBy',
                 'attribution',
               ] as const
             ).map((key) => (
