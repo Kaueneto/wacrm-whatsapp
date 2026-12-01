@@ -148,7 +148,9 @@ export async function readPortfolioCards(
   const projection =
     'key:data->>key,customerId:data->customerId,company:data->>company,work:data->>work,sale:data->sale,customer:data->>customer,project:data->>project,unit:data->>unit,referenceDate:data->>referenceDate,state:data->>state,delay:data->delay,overdueCents:data->overdueCents,openCents:data->openCents,overdueCount:data->overdueCount,cancellationDate:data->cancellationDate,stageId:data->stageId,ruleName:data->>ruleName,reason:data->reason,calculated:data->calculated';
   const result: CollectionSummary[] = [];
-  const pageSize = 100;
+  // Summaries omit the large installment/receipt arrays. Keep full snapshot
+  // reads at 100, but avoid dozens of round trips for a normal Kanban portfolio.
+  const pageSize = 500;
   for (let start = 0; start < 100000; start += pageSize) {
     let query = db
       .from('collection_contracts')

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import {
   portfolioRunStatus,
   portfolioSyncPending,
@@ -17,8 +18,6 @@ import {
 import { PortfolioRules } from './portfolio-rules';
 import { UauSearchChoice, useUauProjectCatalog } from './uau-project-picker';
 import { RealContractDetails } from './real-contract-details';
-import { PortfolioAnalytics } from './portfolio-analytics';
-import { PortfolioTree } from './portfolio-tree';
 import { PortfolioImportProgress } from './portfolio-import-progress';
 import { createContractDetailsCache } from '@/lib/collections/client-details-cache';
 import { calculatedPortfolioTotals } from '@/lib/collections/calculated-finance';
@@ -84,7 +83,14 @@ import {
   type AttendanceScope,
 } from '@/lib/collections/attendance-categories';
 import { CustomerAttendanceLabels } from './customer-attendance-labels';
+import { AnimatedPortfolioValue } from './animated-portfolio-value';
 
+const PortfolioTree = dynamic(() =>
+  import('./portfolio-tree').then((module) => module.PortfolioTree)
+);
+const PortfolioAnalytics = dynamic(() =>
+  import('./portfolio-analytics').then((module) => module.PortfolioAnalytics)
+);
 const money = (cents: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
     cents / 100
@@ -153,7 +159,7 @@ function ContractCard({
     <button
       type="button"
       onClick={onSelect}
-      className="group focus-visible:outline-ring w-full min-w-0 rounded-xl bg-white p-3.5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-2 dark:bg-[#191c20] dark:hover:bg-[#20242a]"
+      className="group focus-visible:outline-ring w-full min-w-0 rounded-xl bg-white p-3.5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-2 dark:bg-[#2b2b2f] dark:hover:bg-[#353539]"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold tracking-tight">
@@ -611,9 +617,9 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
   );
   useEffect(() => {
     const controller = new AbortController();
-    if (ready && section === 'portfolio') void loadPortfolio(controller.signal);
+    if (section === 'portfolio') void loadPortfolio(controller.signal);
     return () => controller.abort();
-  }, [ready, loadPortfolio, reload, section]);
+  }, [loadPortfolio, reload, section]);
   const running = portfolioSyncPending(run);
   useEffect(() => {
     if (!running) return;
@@ -1069,7 +1075,8 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                 label: calculated
                   ? 'Principal vencido corrigido'
                   : 'Principal base vencido',
-                value: money(calculated?.overduePrincipalCents ?? totalDue),
+                value: calculated?.overduePrincipalCents ?? totalDue,
+                currency: true,
                 detail: calculated
                   ? `Base: ${money(totalDue)} · Sem juros ou multa`
                   : demo
@@ -1082,9 +1089,8 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                 ? [
                     {
                       label: 'Total vencido a receber',
-                      value: calculated
-                        ? money(calculated.overdueTotalCents)
-                        : '—',
+                      value: calculated?.overdueTotalCents ?? null,
+                      currency: true,
                       detail: calculated
                         ? 'Reajuste e encargos calculados pelo UAU'
                         : 'Disponível após nova sincronização',
@@ -1095,7 +1101,8 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                 : []),
               {
                 label: 'Contratos em atraso',
-                value: String(overdue.length),
+                value: overdue.length,
+                currency: false,
                 detail: `${overdue.reduce((sum, c) => sum + c.installments, 0)} parcelas no recorte`,
                 Icon: CircleDollarSign,
                 tone: 'text-sky-600 dark:text-sky-300',
@@ -1103,13 +1110,10 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
               {
                 label: demo ? 'Em negociação' : 'Em conferência',
                 value: demo
-                  ? String(
-                      rows.filter((c) => c.operation === 'negotiation').length
-                    )
-                  : String(
-                      rows.filter((contract) => contract.operation === 'review')
-                        .length
-                    ),
+                  ? rows.filter((c) => c.operation === 'negotiation').length
+                  : rows.filter((contract) => contract.operation === 'review')
+                      .length,
+                currency: false,
                 detail: demo
                   ? 'Acompanhamento pela equipe'
                   : 'Revisar antes de cobrar',
@@ -1123,14 +1127,13 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                     ? 'Saldo total atualizado'
                     : 'Saldo base total aberto',
                 value: demo
-                  ? money(totalReceived)
-                  : money(
-                      calculated?.openTotalCents ??
-                        rows.reduce(
-                          (sum, c) => sum + (c.snapshot?.openCents ?? 0),
-                          0
-                        )
-                    ),
+                  ? totalReceived
+                  : (calculated?.openTotalCents ??
+                    rows.reduce(
+                      (sum, c) => sum + (c.snapshot?.openCents ?? 0),
+                      0
+                    )),
+                currency: true,
                 detail: demo
                   ? 'Confirmado · exemplos deste quadro'
                   : calculated
@@ -1139,7 +1142,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                 Icon: CheckCheck,
                 tone: 'text-emerald-600 dark:text-emerald-300',
               },
-            ].map(({ label, value, detail, Icon, tone }) => (
+            ].map(({ label, value, currency, detail, Icon, tone }) => (
               <div
                 key={label}
                 className="bg-muted/50 @container min-w-0 rounded-xl p-4 sm:p-5"
@@ -1149,7 +1152,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   <Icon className={cn('size-4', tone)} />
                 </div>
                 <p className="mt-3 text-[clamp(1rem,8cqi,1.25rem)] font-semibold tracking-tight break-words tabular-nums">
-                  {value}
+                  <AnimatedPortfolioValue value={value} money={currency} />
                 </p>
                 <p className="text-muted-foreground mt-2 text-[11px]">
                   {detail}
@@ -1568,7 +1571,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   {columns.map((column) => (
                     <section
                       key={column.id}
-                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#292d33]"
+                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#18181b]"
                     >
                       <div className="shrink-0 px-1 pt-1 pb-4">
                         <div className="flex items-center gap-2">

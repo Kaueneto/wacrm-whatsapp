@@ -144,12 +144,13 @@ describe('bounded portfolio database reads', () => {
   it.each(['snapshots', 'cards'])(
     'reads every %s page without exceeding the database payload budget',
     async (kind) => {
-      const records = Array.from({ length: 257 }, (_, index) =>
-        previous('900', '00001', index + 1)
+      const records = Array.from(
+        { length: kind === 'cards' ? 1739 : 257 },
+        (_, index) => previous('900', '00001', index + 1)
       );
       const h = harness(records);
       h.chain.range.mockImplementation(async (start: number, end: number) => {
-        if (end - start + 1 > 100)
+        if (end - start + 1 > (kind === 'cards' ? 500 : 100))
           return { data: null, error: { code: '57014' } };
         return {
           data: records
@@ -170,8 +171,45 @@ describe('bounded portfolio database reads', () => {
       );
       expect(h.chain.eq).toHaveBeenCalledWith('account_id', 'account');
       expect(h.chain.eq).toHaveBeenCalledWith('source_revision', 'revision');
+      expect(h.chain.range).toHaveBeenCalledTimes(kind === 'cards' ? 4 : 3);
     }
   );
+  it('does not stop reading cards when a complete page is filtered out by scope', async () => {
+    const records = Array.from({ length: 501 }, (_, index) =>
+      previous('900', index < 500 ? 'OTHER' : '00001', index + 1)
+    );
+    const h = harness(records);
+    h.chain.range.mockImplementation(async (start: number, end: number) => ({
+      data: records.slice(start, end + 1),
+      error: null,
+    }));
+    const result = await readPortfolioCards(
+      mocked.admin() as SupabaseClient,
+      'account',
+      'revision',
+      h.job.setup
+    );
+    expect(result.map((row) => row.key)).toEqual([records[500].key]);
+    expect(h.chain.range).toHaveBeenCalledTimes(2);
+  });
+  it('rejects a failed later card page instead of returning a partial Kanban', async () => {
+    const h = harness([]);
+    h.chain.range
+      .mockResolvedValueOnce({
+        data: Array.from({ length: 500 }, (_, index) =>
+          previous('900', '00001', index + 1)
+        ),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: { code: '57014' } });
+    await expect(
+      readPortfolioCards(
+        mocked.admin() as SupabaseClient,
+        'account',
+        'revision'
+      )
+    ).rejects.toThrow('Não foi possível ler a carteira.');
+  });
   it('rejects a failed later page instead of publishing a truncated prior position', async () => {
     const h = harness(
       Array.from({ length: 201 }, (_, index) =>
