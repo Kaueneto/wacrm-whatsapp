@@ -119,9 +119,20 @@ export function PortfolioTree({
       <div
         data-motion={motionEnabled ? 'running' : 'paused'}
         className="portfolio-tree text-slate-100"
+        onClick={(event) => {
+          if (
+            !(event.target instanceof Element) ||
+            event.target.closest(
+              'button, a, input, select, textarea, [role="button"], .portfolio-tree-readout, .portfolio-tree-contract-slot'
+            )
+          )
+            return;
+          selectProject(null);
+        }}
       >
         <div
-          className={`grid min-w-0 gap-4 ${contractsProject ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : ''}`}
+          className="portfolio-tree-stage"
+          data-contracts-open={!!contractsProject && !contractsClosing}
         >
           {/* Canvas area */}
           <div className="relative min-w-0">
@@ -195,17 +206,19 @@ export function PortfolioTree({
             </div>
           </div>
 
-          {contractsProject && (
-            <PortfolioTreeContracts
-              key={contractsProject.key}
-              rows={rows}
-              project={contractsProject}
-              usesCalculated={analysis.usesCalculated}
-              closing={contractsClosing}
-              onClose={closeContracts}
-              onExited={() => setContractsKey(null)}
-            />
-          )}
+          <div className="portfolio-tree-contract-slot">
+            {contractsProject && (
+              <PortfolioTreeContracts
+                key={contractsProject.key}
+                rows={rows}
+                project={contractsProject}
+                usesCalculated={analysis.usesCalculated}
+                closing={contractsClosing}
+                onClose={closeContracts}
+                onExited={() => setContractsKey(null)}
+              />
+            )}
+          </div>
         </div>
 
         {/* Colour legend */}

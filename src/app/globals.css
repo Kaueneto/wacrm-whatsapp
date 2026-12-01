@@ -20,6 +20,26 @@
   width: min(100%, 1320px);
   margin-inline: auto;
 }
+.portfolio-tree-stage {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 0fr;
+  gap: 0;
+  overflow-x: clip;
+  transition:
+    grid-template-rows 460ms cubic-bezier(0.22, 0.68, 0.2, 1),
+    gap 460ms cubic-bezier(0.22, 0.68, 0.2, 1);
+}
+.portfolio-tree-stage[data-contracts-open='true'] {
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+}
+.portfolio-tree-contract-slot {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 .portfolio-tree-readout {
   position: relative;
   margin: 0 12px 12px;
@@ -80,13 +100,14 @@
   height: min(72dvh, 720px);
   padding: 20px;
   background: rgba(255, 255, 255, 0.025);
-  animation: portfolio-tree-contracts-in 420ms cubic-bezier(0.22, 0.68, 0.2, 1)
+  animation: portfolio-tree-contracts-in 460ms cubic-bezier(0.22, 0.68, 0.2, 1)
     both;
   border-radius: 12px;
   align-self: start;
 }
 .portfolio-tree-contracts[data-closing='true'] {
-  animation: portfolio-tree-contracts-out 260ms ease-in both;
+  animation: portfolio-tree-contracts-out 460ms cubic-bezier(0.22, 0.68, 0.2, 1)
+    both;
   pointer-events: none;
 }
 @keyframes portfolio-tree-contracts-out {
@@ -95,7 +116,7 @@
     opacity: 1;
   }
   to {
-    transform: translateX(32px);
+    transform: translateX(18px);
     opacity: 0;
   }
 }
@@ -105,7 +126,7 @@
 }
 @keyframes portfolio-tree-contracts-in {
   from {
-    transform: translateX(32px);
+    transform: translateX(18px);
     opacity: 0;
   }
   to {
@@ -124,9 +145,25 @@
   overflow-x: hidden;
 }
 @media (min-width: 1024px) {
-  .portfolio-tree-contracts {
+  .portfolio-tree-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
+    grid-template-rows: auto;
+    transition:
+      grid-template-columns 460ms cubic-bezier(0.22, 0.68, 0.2, 1),
+      gap 460ms cubic-bezier(0.22, 0.68, 0.2, 1);
+  }
+  .portfolio-tree-stage[data-contracts-open='true'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    grid-template-rows: auto;
+  }
+  .portfolio-tree-contract-slot {
     position: sticky;
     top: 80px;
+    align-self: start;
+  }
+  .portfolio-tree-contracts {
+    width: 380px;
+    max-width: none;
   }
 }
 .portfolio-tree-type-line {
@@ -244,7 +281,8 @@
     transition: none;
   }
   .portfolio-tree-viewport,
-  .portfolio-tree-layer {
+  .portfolio-tree-layer,
+  .portfolio-tree-stage {
     transition: none;
   }
   .portfolio-tree-type-line {
