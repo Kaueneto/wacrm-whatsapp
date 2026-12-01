@@ -109,7 +109,9 @@ export function PortfolioTreePulse({
                 className="portfolio-tree-energy"
                 style={
                   {
-                    '--beam-half': length / 2,
+                    // CSS stroke-dashoffset calculations require lengths.
+                    // Unitless calc() values can leave the mask at the root.
+                    '--beam-half': `${length / 2}px`,
                     animationPlayState: playState,
                   } as CSSProperties
                 }
@@ -172,10 +174,11 @@ export function PortfolioTreePulse({
         fill="none"
         stroke={`url(#${id}-beam)`}
         strokeWidth="1.1"
-        strokeOpacity=".45"
+        strokeOpacity=".7"
         strokeLinecap="round"
         mask={`url(#${id}-flow-mask)`}
         filter={`url(#${id}-bloom)`}
+        style={{ mixBlendMode: 'screen' }}
       />
       <path
         d={route.path}
@@ -185,6 +188,7 @@ export function PortfolioTreePulse({
         strokeWidth=".55"
         strokeLinecap="round"
         mask={`url(#${id}-flow-mask)`}
+        style={{ mixBlendMode: 'screen' }}
       />
     </g>
   );

@@ -178,7 +178,7 @@
 }
 @keyframes portfolio-tree-energy {
   0% {
-    stroke-dashoffset: calc(var(--beam-half) + 0.15);
+    stroke-dashoffset: calc(var(--beam-half) + 0.15px);
     opacity: 0;
   }
   8% {
@@ -188,7 +188,7 @@
     opacity: 1;
   }
   100% {
-    stroke-dashoffset: calc(var(--beam-half) - 1.15);
+    stroke-dashoffset: calc(var(--beam-half) - 1.15px);
     opacity: 0;
   }
 }
