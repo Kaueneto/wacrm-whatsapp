@@ -32,6 +32,40 @@ const project: ProjectAnalysis = {
 };
 
 describe('portfolio tree interpretation', () => {
+  it('fills the upper center with a taller fork while retaining the lateral tip and continuous root routes', () => {
+    const branch = portfolioTreeBranch(0, 1, 7);
+    const crown = portfolioTreeCrown(branch, '17|FJLAG');
+    expect(crown.stem).not.toBeNull();
+    expect(crown.limbs[0].end).toMatchObject(branch.end);
+    const inward = crown.limbs[1];
+    expect(inward.end.y).toBeLessThan(branch.end.y);
+    expect(Math.abs(inward.end.x - 450)).toBeLessThan(
+      Math.abs(branch.end.x - 450)
+    );
+    const joint = crown.stem!.point(1);
+    for (const limb of crown.limbs) {
+      expect(limb.parent).toBe(crown.stem);
+      const start = limb.point(0);
+      expect(start.x).toBeCloseTo(joint.x, 8);
+      expect(start.y).toBeCloseTo(joint.y, 8);
+      expect(start.angle).toBeCloseTo(joint.angle, 8);
+      // Arc lengths are independently sampled for the exact cubic sections.
+      expect(start.distance).toBeCloseTo(joint.distance, 2);
+      for (const fiber of portfolioTreeFilaments(limb)) {
+        expect((fiber.path.match(/M /g) ?? []).length).toBe(1);
+        expect(fiber.routeTo(1).at(-1)).toEqual(fiber.point(1));
+        expect(
+          portfolioTreeFilaments(portfolioTreeTrunk).some((root) => {
+            const start = fiber.routeTo(1)[0];
+            return (
+              Math.hypot(root.point(0).x - start.x, root.point(0).y - start.y) <
+              0.000001
+            );
+          })
+        ).toBe(true);
+      }
+    }
+  });
   it('varies major limb counts by work without multiplying the financial thickness', () => {
     const counts = new Set<number>();
     for (let index = 0; index < 24; index++) {

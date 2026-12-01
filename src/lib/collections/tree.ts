@@ -205,10 +205,12 @@ function treeStructure() {
   ) {
     const endX = x + Math.cos(angle) * length;
     const endY = y + Math.sin(angle) * length;
+    // Compact only the crown endpoints. The inherited junction, tangent and
+    // root-to-tip filament routing remain managed by portfolioTreeChild.
     const limb = portfolioTreeChild(
       parent,
       t,
-      { x: endX, y: 85 + endY * 0.84 },
+      { x: 450 + (endX - 450) * 0.7, y: 85 + endY * 0.84 },
       width,
       0.65,
       0.98
@@ -260,8 +262,8 @@ export function portfolioTreeBranch(
     projectCount === 1
       ? 0
       : levels <= 1
-        ? 235
-        : 165 + (190 * level) / (levels - 1);
+        ? 185
+        : 125 + (110 * level) / (levels - 1);
   const height = levels <= 1 ? 145 : 100 + (310 * level) / (levels - 1);
   const x = 450 + side * spread * (0.8 + weight * 0.2);
   const y = height + (1 - weight) * 26;
@@ -319,7 +321,8 @@ export function portfolioTreeCrown(
   let seed = 2166136261;
   for (const character of key)
     seed = Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0;
-  const count = 1 + (seed % 3);
+  const upperFork = branch.y < 185 && Math.abs(branch.x - 450) > 40;
+  const count = upperFork ? Math.max(2, 1 + (seed % 3)) : 1 + (seed % 3);
   if (count === 1)
     return { stem: null, limbs: [branch] as PortfolioTreeCurve[] };
   const split = 0.46 + ((seed >>> 4) % 3) * 0.045;
@@ -334,22 +337,30 @@ export function portfolioTreeCrown(
     const angle = (at.angle * Math.PI) / 180;
     const side = count === 3 ? (index === 1 ? -1 : 1) : seed & 1 ? -1 : 1;
     const spread = 46 + ((seed >>> (index * 3)) % 28);
-    const end = {
-      x: Math.max(
-        75,
-        Math.min(
-          825,
-          at.x - Math.sin(angle) * side * spread + Math.cos(angle) * 16
-        )
-      ),
-      y: Math.max(
-        80,
-        Math.min(
-          490,
-          at.y + Math.cos(angle) * side * spread + Math.sin(angle) * 16
-        )
-      ),
-    };
+    // Upper works keep the original lateral tip and gain an inward, taller
+    // continuation. Both inherit the same stem junction and filament routes.
+    const end =
+      upperFork && index === 1
+        ? {
+            x: 450 + branch.side * 32,
+            y: Math.max(78, branch.y - 18),
+          }
+        : {
+            x: Math.max(
+              75,
+              Math.min(
+                825,
+                at.x - Math.sin(angle) * side * spread + Math.cos(angle) * 16
+              )
+            ),
+            y: Math.max(
+              80,
+              Math.min(
+                490,
+                at.y + Math.cos(angle) * side * spread + Math.sin(angle) * 16
+              )
+            ),
+          };
     const fork = portfolioTreeChild(
       branch,
       split,

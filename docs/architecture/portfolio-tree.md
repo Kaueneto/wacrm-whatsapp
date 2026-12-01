@@ -153,3 +153,9 @@ Os testes cobrem a estabilidade da variação, tangência da bifurcação e divi
 da largura financeira entre os filhos.
 
 A visualização é experimental e compara volumes financeiros em atraso.
+
+## Refinamento visual — 01/12/2026
+
+Rótulos sem caixa de fundo nem bolinha, em cinza claro e peso leve, com empresa/obra acima do nome. No desktop, a posição acompanha a ponta correspondente e reserva espaço fora da copa; no celular, a lista fica abaixo do desenho. A copa tem menor abertura lateral e os galhos superiores mantêm a ponta lateral e ganham uma bifurcação voltada ao topo/centro.
+
+A animação usa um único percurso raiz–tronco–galho por ciclo. Um brilho alongado, com halo e emissão na base, percorre um filamento já existente e se dissipa; os ciclos alternam empreendimentos antes de variar as pontas. O botão de pausa controla a emissão e a animação; movimento reduzido desativa o efeito. `tree-fibers.ts` não foi alterado: posições e tangentes das junções continuam herdadas do pai. Os 15 testes da árvore e dos percursos cobrem continuidade, raiz de origem, alternância e conservação da ponta lateral. Lint, TypeScript e build aprovados; composição estática renderizada para conferência visual.

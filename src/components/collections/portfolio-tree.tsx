@@ -131,6 +131,7 @@ export function PortfolioTree({
             </p>
 
             <PortfolioTreeMap
+              motionEnabled={motionEnabled}
               projects={projects}
               maxAmount={maxAmount}
               selectedKey={focusedIndex >= 0 ? selectedKey : null}

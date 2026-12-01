@@ -3,6 +3,8 @@
 import { memo, useId, useMemo } from 'react';
 import type { ProjectAnalysis } from '@/lib/collections/analytics';
 import { PortfolioTreeReadout } from './portfolio-tree-readout';
+import { PortfolioTreePulse } from './portfolio-tree-pulse';
+import { portfolioTreePulseRoutes } from '@/lib/collections/tree-pulse';
 import { portfolioTreeFiberSegments } from '@/lib/collections/tree-fibers';
 import {
   portfolioTreeBranch,
@@ -31,10 +33,6 @@ function mixColor(from: string, to: string, t: number) {
 
 const trunkBase = '#29454b';
 const trunkTop = '#749c96';
-const lightPeriod = 360;
-const lightDuration = 3.6;
-const lightDelay = (distance: number) =>
-  `${((distance % lightPeriod) / lightPeriod) * lightDuration - lightDuration}s`;
 
 /** The background crown uses a few shared paths, independently of selection. */
 const StructuralCrown = memo(function StructuralCrown({
@@ -135,7 +133,6 @@ const WorkFibers = memo(function WorkFibers({
   id,
   startColor,
   endColor,
-  moving,
 }: {
   curve: PortfolioTreeCurve;
   crown: ReturnType<typeof portfolioTreeCrown>;
@@ -143,7 +140,6 @@ const WorkFibers = memo(function WorkFibers({
   id: string;
   startColor: string;
   endColor: string;
-  moving: boolean;
 }) {
   const drawing = useMemo(() => {
     const limbs = crown.limbs;
@@ -218,17 +214,6 @@ const WorkFibers = memo(function WorkFibers({
         strokeLinejoin="round"
         opacity=".9"
       />
-      {moving && (
-        <path
-          className="portfolio-tree-energy"
-          d={curve.path}
-          stroke="#effff9"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          fill="none"
-          style={{ animationDelay: lightDelay(curve.point(0).distance) }}
-        />
-      )}
     </g>
   );
 });
@@ -239,6 +224,7 @@ export function PortfolioTreeMap({
   onSelect,
   onViewContracts,
   usesCalculated,
+  motionEnabled = true,
 }: {
   projects: ProjectAnalysis[];
   maxAmount: number;
@@ -246,6 +232,7 @@ export function PortfolioTreeMap({
   onSelect: (key: string | null) => void;
   onViewContracts?: (key: string) => void;
   usesCalculated?: boolean;
+  motionEnabled?: boolean;
 }) {
   const id = useId().replaceAll(':', '');
   const branches = useMemo(
@@ -269,6 +256,58 @@ export function PortfolioTreeMap({
     [projects, maxAmount]
   );
   const focused = branches.find((branch) => branch.project.key === selectedKey);
+  const pulseRoutes = portfolioTreePulseRoutes(
+    branches
+      .filter((branch) => !selectedKey || branch.project.key === selectedKey)
+      .map((branch) => ({
+        key: branch.project.key,
+        color: portfolioTreeTone(branch.project, maxAmount).color,
+        limbs: branch.crown.limbs,
+        twigs: branch.twigs,
+      }))
+  );
+  const labels = useMemo(() => {
+    // Reserve clear space beside the actual canopy at each tip's height.
+    // This changes annotations only; the continuous fiber routes stay intact.
+    const limbs = [
+      portfolioTreeTrunk,
+      ...portfolioTreeStructure,
+      ...branches.flatMap(({ crown, twigs }) => [
+        ...(crown.stem ? [crown.stem] : []),
+        ...crown.limbs,
+        ...twigs.flatMap((twig) => [twig, ...twig.children]),
+      ]),
+    ];
+    const points = limbs.flatMap((limb) =>
+      Array.from({ length: 65 }, (_, index) => limb.point(index / 64))
+    );
+    return branches.map(({ project, curve }) => {
+      const words = project.project.split(/\s+/);
+      const lines: string[] = [];
+      for (const word of words) {
+        const last = lines.at(-1);
+        if (last && last.length + word.length < 29)
+          lines[lines.length - 1] += ' ' + word;
+        else lines.push(word);
+      }
+      const top = Math.max(38, curve.y - 30);
+      const bottom = top + 15 + lines.length * 12;
+      const nearby = points.filter(
+        (point) => point.y >= top - 20 && point.y <= bottom + 20
+      );
+      const edge =
+        curve.side < 0
+          ? Math.min(
+              curve.x,
+              ...nearby.map((point) => point.x - point.width / 2)
+            ) - 18
+          : Math.max(
+              curve.x,
+              ...nearby.map((point) => point.x + point.width / 2)
+            ) + 18;
+      return { project, lines, top, x: edge, side: curve.side };
+    });
+  }, [branches]);
   const focusPoint = focused?.curve.point(0.65);
   const zoom = focusPoint ? 1.38 : 1;
   const translation = focusPoint
@@ -322,26 +361,6 @@ export function PortfolioTreeMap({
             <stop offset="0" stopColor="#123238" stopOpacity=".7" />
             <stop offset="1" stopColor="#071318" stopOpacity="0" />
           </radialGradient>
-          <linearGradient
-            id={id + '-base-fade'}
-            x1="0"
-            y1="520"
-            x2="0"
-            y2="578"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0" stopColor="white" />
-            <stop offset="1" stopColor="black" />
-          </linearGradient>
-          <mask id={id + '-base-mask'}>
-            <rect width="900" height="650" fill="white" />
-            <rect
-              y="520"
-              width="900"
-              height="130"
-              fill={`url(#${id}-base-fade)`}
-            />
-          </mask>
         </defs>
         <rect width="900" height="650" fill="transparent" />
         <g
@@ -376,17 +395,6 @@ export function PortfolioTreeMap({
             opacity={focused ? 0.3 : 0.65}
           >
             <StructuralCrown fadeId={id + '-structure-fade'} />
-          </g>
-          <g mask={`url(#${id}-base-mask)`} aria-hidden="true">
-            <path
-              className="portfolio-tree-energy"
-              d={portfolioTreeTrunk.path}
-              stroke="#effff9"
-              strokeWidth="1.7"
-              fill="none"
-              strokeLinecap="round"
-              opacity=".5"
-            />
           </g>
           {ordered.map(({ project, curve, crown, index, twigs }) => {
             const tone = portfolioTreeTone(project, maxAmount);
@@ -425,24 +433,8 @@ export function PortfolioTreeMap({
                   id={id + '-work-' + index}
                   startColor={shade}
                   endColor={core}
-                  moving={!focused || active}
                 />
                 <ShootCanopy twigs={twigs} color={core} />
-                {active &&
-                  [twigs[0], twigs[5]].map((twig, n) => (
-                    <path
-                      key={n}
-                      className="portfolio-tree-energy"
-                      d={twig.path}
-                      stroke="#effff9"
-                      strokeWidth="1.4"
-                      strokeLinecap="round"
-                      fill="none"
-                      style={{
-                        animationDelay: lightDelay(twig.point(0).distance),
-                      }}
-                    />
-                  ))}
                 {[...(crown.stem ? [crown.stem] : []), ...crown.limbs].map(
                   (limb, n) => (
                     <path
@@ -473,36 +465,77 @@ export function PortfolioTreeMap({
               </g>
             );
           })}
+          <PortfolioTreePulse
+            routes={pulseRoutes}
+            id={id + '-pulse'}
+            enabled={motionEnabled}
+          />
         </g>
+        {!focused && (
+          <g className="hidden md:block" aria-label="Selecionar obra na árvore">
+            {labels.map(({ project, lines, top, x, side }) => (
+              <g
+                key={project.key}
+                role="button"
+                tabIndex={0}
+                aria-label={`Empresa ${project.company}, obra ${project.work}: ${project.project}`}
+                className="cursor-pointer outline-none focus-visible:[&_text]:underline"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelect(project.key);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(project.key);
+                  }
+                }}
+              >
+                <text
+                  x={x}
+                  y={top}
+                  textAnchor={side < 0 ? 'end' : 'start'}
+                  fill="#aebdbd"
+                  fontFamily="inherit"
+                >
+                  <tspan x={x} fontSize="9" fontWeight="400">
+                    {project.company} | {project.work}
+                  </tspan>
+                  {lines.map((line, index) => (
+                    <tspan
+                      key={index}
+                      x={x}
+                      dy="13"
+                      fontSize="10"
+                      fontWeight="300"
+                    >
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
       </svg>
       {!focused && (
         <div
-          className="grid gap-2 px-3 pb-4 sm:grid-cols-2 md:pointer-events-none md:absolute md:inset-0 md:block md:p-0"
+          className="grid gap-3 px-3 pb-4 sm:grid-cols-2 md:hidden"
           aria-label="Selecionar obra na árvore"
         >
-          {branches.map(({ project, curve, index }) => (
+          {branches.map(({ project }) => (
             <button
               key={project.key}
               type="button"
               onClick={() => onSelect(project.key)}
-              className="pointer-events-auto flex min-w-0 items-start gap-2 rounded-lg bg-slate-950/90 px-3 py-2 text-left text-xs text-slate-100 shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-400 md:absolute md:w-[23%] md:-translate-y-1/2"
-              style={{
-                top: `${17 + Math.floor(index / 2) * 18}%`,
-                ...(curve.side < 0 ? { left: '1%' } : { right: '1%' }),
-              }}
+              className="min-w-0 py-2 text-left text-xs font-light text-[#aebdbd] focus-visible:outline-2 focus-visible:outline-emerald-400"
             >
-              <span
-                className="mt-1 size-2 shrink-0 rounded-full"
-                style={{
-                  background: portfolioTreeTone(project, maxAmount).color,
-                }}
-              />
               <span className="min-w-0">
-                <span className="block leading-relaxed font-medium break-words">
-                  {project.project}
+                <span className="block font-normal">
+                  {project.company} | {project.work}
                 </span>
-                <span className="mt-1 block text-[10px] text-slate-400">
-                  {project.company} / {project.work}
+                <span className="mt-1 block leading-relaxed break-words">
+                  {project.project}
                 </span>
               </span>
             </button>
