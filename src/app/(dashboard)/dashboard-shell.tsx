@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { UauProjectCatalogProvider } from '@/hooks/use-uau-project-catalog';
+import { PortfolioWorkspaceProvider } from '@/hooks/use-portfolio-workspace';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
 import { AccountAccessAlert } from '@/components/layout/account-access-alert';
@@ -57,7 +58,13 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header onOpenSidebar={() => setSidebarOpen(true)} />
         {/* Thinner horizontal padding on mobile so cards have room to breathe. */}
-        <main className={isSettings ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex-1 overflow-y-auto p-4 sm:p-6'}>
+        <main
+          className={
+            isSettings
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+              : 'flex-1 overflow-y-auto p-4 sm:p-6'
+          }
+        >
           {/* Above every page: writes are being rejected and here's why.
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
@@ -72,7 +79,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <UauProjectCatalogProvider>
-        <DashboardShellInner>{children}</DashboardShellInner>
+        <PortfolioWorkspaceProvider>
+          <DashboardShellInner>{children}</DashboardShellInner>
+        </PortfolioWorkspaceProvider>
       </UauProjectCatalogProvider>
     </AuthProvider>
   );

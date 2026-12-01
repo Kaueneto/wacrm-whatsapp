@@ -19,7 +19,7 @@ import { PortfolioRules } from './portfolio-rules';
 import { UauSearchChoice, useUauProjectCatalog } from './uau-project-picker';
 import { RealContractDetails } from './real-contract-details';
 import { PortfolioImportProgress } from './portfolio-import-progress';
-import { createContractDetailsCache } from '@/lib/collections/client-details-cache';
+import { usePortfolioWorkspace } from '@/hooks/use-portfolio-workspace';
 import { calculatedPortfolioTotals } from '@/lib/collections/calculated-finance';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type {
@@ -427,12 +427,16 @@ export function PortfolioPage({
   section?: PortfolioSection;
 }) {
   const { accountId } = useAuth();
+  if (!accountId) return null;
   return (
     <PortfolioWorkspace key={(accountId ?? '') + section} section={section} />
   );
 }
 
 function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
+  const workspaceCache = usePortfolioWorkspace();
+  const cachedPortfolio = workspaceCache.portfolio.read();
+  const cachedSettings = workspaceCache.settings.read();
   const projectCatalog = useUauProjectCatalog();
   const router = useRouter();
   const { accountId, loading: authLoading, canEditSettings } = useAuth();
@@ -445,10 +449,15 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
           ? '/collections/sync'
           : '/collections/rules'
     );
-  const [detailsCache] = useState(() => createContractDetailsCache());
+  const detailsCache = workspaceCache.details;
+  const [animateInitialValues] = useState(() => !cachedPortfolio);
   const [demo, setDemo] = useState(false);
-  const [realContracts, setRealContracts] = useState<CollectionSummary[]>([]);
-  const [portfolioRevision, setPortfolioRevision] = useState('');
+  const [realContracts, setRealContracts] = useState<CollectionSummary[]>(
+    cachedPortfolio?.contracts ?? []
+  );
+  const [portfolioRevision, setPortfolioRevision] = useState(
+    cachedPortfolio?.revision ?? ''
+  );
   const [attendanceEnabled, setAttendanceEnabled] = useState(false);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [attendanceCategory, setAttendanceCategory] = useState('');
@@ -469,9 +478,11 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
     ).values(),
   ].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   const [portfolioError, setPortfolioError] = useState('');
-  const [portfolioLoaded, setPortfolioLoaded] = useState(false);
+  const [portfolioLoaded, setPortfolioLoaded] = useState(!!cachedPortfolio);
   const [importing, setImporting] = useState(false);
-  const [run, setRun] = useState<PortfolioRunStatus | null>(null);
+  const [run, setRun] = useState<PortfolioRunStatus | null>(
+    cachedPortfolio?.run ?? null
+  );
   const [view, setView] = useState<'board' | 'list'>('board');
   const [expanded, setExpanded] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -549,24 +560,32 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
     document.addEventListener('keydown', onEscape);
     return () => document.removeEventListener('keydown', onEscape);
   }, [expanded, selected, resizeWorkspace]);
-  const [setup, setSetup] = useState(defaultPortfolioSetup);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [savedSignature, setSavedSignature] = useState('');
+  const [setup, setSetup] = useState(() =>
+    cachedSettings?.settings
+      ? parsePortfolioSetup(cachedSettings.settings.setup)
+      : defaultPortfolioSetup()
+  );
+  const [savedAt, setSavedAt] = useState<string | null>(
+    cachedSettings?.settings?.updated_at ?? null
+  );
+  const [savedSignature, setSavedSignature] = useState(() =>
+    cachedSettings?.settings
+      ? JSON.stringify(parsePortfolioSetup(cachedSettings.settings.setup))
+      : ''
+  );
   const [projectFilter, setProjectFilter] = useState('all');
-  const [settingsAccount, setSettingsAccount] = useState<string | null>(null);
+  const [settingsAccount, setSettingsAccount] = useState<string | null>(
+    cachedSettings ? accountId : null
+  );
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!accountId || !canEditSettings) return;
     const controller = new AbortController();
-    void fetch('/api/integrations/uau/portfolio-settings', {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok)
-          throw new Error(result.error || 'Falha ao carregar a configuração.');
+    if (reload > 0) workspaceCache.invalidate();
+    void workspaceCache.settings
+      .load()
+      .then((result) => {
         if (controller.signal.aborted) return;
         const loaded = result.settings
           ? parsePortfolioSetup(result.settings.setup)
@@ -582,24 +601,19 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
           setLoadError(
             error instanceof Error ? error.message : 'Falha ao carregar.'
           );
-          setSettingsAccount(null);
+          if (!workspaceCache.settings.read()) setSettingsAccount(null);
         }
       });
     return () => controller.abort();
-  }, [accountId, canEditSettings, reload]);
+  }, [accountId, canEditSettings, reload, workspaceCache]);
   const ready = settingsAccount === accountId && !!accountId;
   const visibleSetup = ready ? setup : defaultPortfolioSetup();
   const loadPortfolio = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, refresh = false) => {
       if (!accountId || !canEditSettings) return;
       try {
-        const response = await fetch('/api/integrations/uau/portfolio', {
-          cache: 'no-store',
-          signal,
-        });
-        const body = await response.json();
-        if (!response.ok)
-          throw Error(body.error || 'Falha ao carregar a carteira.');
+        if (refresh) workspaceCache.portfolio.invalidate();
+        const body = await workspaceCache.portfolio.load();
         if (signal?.aborted) return;
         setRealContracts(body.contracts);
         setPortfolioRevision(body.revision ?? '');
@@ -613,7 +627,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
         );
       }
     },
-    [accountId, canEditSettings]
+    [accountId, canEditSettings, workspaceCache]
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -638,7 +652,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
         const current = portfolioRunStatus(body.run);
         setRun(current);
         if (!portfolioSyncPending(current)) {
-          void loadPortfolio();
+          void loadPortfolio(undefined, true);
           return;
         }
       } catch (error) {
@@ -665,6 +679,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
       });
       const body = await response.json();
       if (!response.ok) throw Error(body.error || 'Falha ao importar.');
+      workspaceCache.portfolio.invalidate();
       setDemo(false);
       setRun({
         id: body.runId,
@@ -1152,7 +1167,11 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   <Icon className={cn('size-4', tone)} />
                 </div>
                 <p className="mt-3 text-[clamp(1rem,8cqi,1.25rem)] font-semibold tracking-tight break-words tabular-nums">
-                  <AnimatedPortfolioValue value={value} money={currency} />
+                  <AnimatedPortfolioValue
+                    value={value}
+                    money={currency}
+                    animate={animateInitialValues}
+                  />
                 </p>
                 <p className="text-muted-foreground mt-2 text-[11px]">
                   {detail}
@@ -1871,6 +1890,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
           onChange={setSetup}
           savedAt={ready ? savedAt : null}
           onSaved={() => {
+            workspaceCache.invalidate();
             setSavedAt(new Date().toISOString());
             setReload((v) => v + 1);
           }}
@@ -1882,6 +1902,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
           setup={visibleSetup}
           disabled={!ready}
           onSaved={(payload) => {
+            workspaceCache.invalidate();
             setSetup(payload);
             setSavedSignature(JSON.stringify(payload));
             setSavedAt(new Date().toISOString());

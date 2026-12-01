@@ -12,12 +12,14 @@ const integer = new Intl.NumberFormat('pt-BR');
 export function AnimatedPortfolioValue({
   value,
   money = false,
+  animate = true,
 }: {
   value: number | null;
   money?: boolean;
+  animate?: boolean;
 }) {
   const element = useRef<HTMLSpanElement>(null);
-  const completed = useRef(false);
+  const completed = useRef(!animate);
   const formatted =
     value === null
       ? '—'
