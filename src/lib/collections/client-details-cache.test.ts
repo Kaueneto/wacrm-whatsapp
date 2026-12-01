@@ -31,6 +31,68 @@ const standardResponse = (url: unknown) =>
 const fetcher = () => vi.fn<typeof fetch>(async (url) => standardResponse(url));
 
 describe('account workspace contract detail cache', () => {
+  it('shares prefetched history with the tab and reuses it on reopening', async () => {
+    let finish!: (value: Response) => void;
+    const request = vi.fn<typeof fetch>(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    const cache = createContractDetailsCache({ fetcher: request });
+    const pending = cache.loadHistory('v', contract.key);
+    expect(cache.loadHistory('v', contract.key)).toBe(pending);
+    const page = {
+      items: [],
+      next: null,
+      attendanceUpdatedAt: null,
+      attendanceFailed: false,
+      missingPerson: false,
+      hasLinkedContact: true,
+    };
+    finish(Response.json(page));
+    await expect(pending).resolves.toEqual(page);
+    await expect(cache.loadHistory('v', contract.key)).resolves.toEqual(page);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(String(request.mock.calls[0][0])).toContain('/portfolio/timeline?');
+  });
+  it('refreshes history on demand, expiry and a new import version', async () => {
+    let now = 100;
+    const request = vi.fn<typeof fetch>(async () =>
+      Response.json({ items: [] })
+    );
+    const cache = createContractDetailsCache({
+      fetcher: request,
+      now: () => now,
+      ttl: 10,
+    });
+    await cache.loadHistory('v1', contract.key);
+    await cache.loadHistory('v1', contract.key, true);
+    now = 111;
+    await cache.loadHistory('v1', contract.key);
+    await cache.loadHistory('v2', contract.key);
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+  it('keeps financial/contact loading independent of a failed history prefetch and allows retry', async () => {
+    const request = fetcher().mockImplementation(async (url) =>
+      String(url).includes('/portfolio/timeline?')
+        ? Response.json({ error: 'Histórico indisponível' }, { status: 503 })
+        : standardResponse(url)
+    );
+    const cache = createContractDetailsCache({ fetcher: request });
+    await Promise.all([
+      cache.load('v', contract.key),
+      expect(cache.loadHistory('v', contract.key)).rejects.toThrow(
+        'Histórico indisponível'
+      ),
+    ]);
+    expect(cache.read('v').finance).not.toBeNull();
+    expect(cache.read('v').contactEmail).toBe('cliente@example.com');
+    request.mockResolvedValueOnce(Response.json({ items: [] }));
+    await expect(cache.loadHistory('v', contract.key)).resolves.toEqual({
+      items: [],
+    });
+  });
   it('opens the same card ten times without repeating any endpoint and an immediate cached snapshot', async () => {
     const request = fetcher();
     const cache = createContractDetailsCache({ fetcher: request });

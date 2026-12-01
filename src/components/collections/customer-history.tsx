@@ -21,6 +21,7 @@ import {
 import type { PortfolioSetup } from '@/lib/collections/setup';
 import { attendanceState } from '@/lib/collections/attendance-categories';
 import type { UauAttendance } from '@/lib/uau/finance-types';
+import type { CustomerHistoryPage as HistoryPage } from '@/lib/collections/client-details-cache';
 
 const visuals = {
   collection: {
@@ -237,32 +238,32 @@ function EventDetails({
 }
 
 type Cursor = { before: string; beforeId: string };
-interface HistoryPage {
-  items: CustomerTimelineItem[];
-  next: Cursor | null;
-  attendanceUpdatedAt: string | null;
-  attendanceFailed: boolean;
-  missingPerson: boolean;
-  hasLinkedContact: boolean;
-}
 export function CustomerHistory({
   contractKey,
   setup,
+  loadInitialPage,
 }: {
   contractKey: string;
   setup: PortfolioSetup;
+  loadInitialPage?: (refresh: boolean) => Promise<HistoryPage>;
 }) {
   const [source, setSource] = useState('all');
   const [reload, setReload] = useState(0);
+  const lastReload = useRef(0);
   const [page, setPage] = useState<HistoryPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const controller = useRef<AbortController | null>(null);
   const load = useCallback(
-    async (cursor: Cursor | null, signal: AbortSignal) => {
+    async (cursor: Cursor | null, signal: AbortSignal, refresh = false) => {
       setLoading(true);
       setError('');
       try {
+        if (!cursor && source === 'all' && loadInitialPage) {
+          const initial = await loadInitialPage(refresh);
+          if (!signal.aborted) setPage(initial);
+          return;
+        }
         const params = new URLSearchParams({ contract: contractKey, source });
         if (cursor) {
           params.set('before', cursor.before);
@@ -291,13 +292,15 @@ export function CustomerHistory({
         if (!signal.aborted) setLoading(false);
       }
     },
-    [contractKey, source]
+    [contractKey, source, loadInitialPage]
   );
   useEffect(() => {
     const pending = new AbortController();
     controller.current = pending;
+    const refresh = reload !== lastReload.current;
+    lastReload.current = reload;
     setPage(null);
-    void load(null, pending.signal);
+    void load(null, pending.signal, refresh);
     return () => pending.abort();
   }, [load, reload]);
   return (

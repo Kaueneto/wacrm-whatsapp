@@ -22,7 +22,6 @@ import {
 } from '@/lib/collections/client-details-cache';
 import {
   CalendarDays,
-  CircleDollarSign,
   CircleAlert,
   UserRound,
   Mail,
@@ -117,9 +116,15 @@ export function RealContractDetails({
     descriptionError,
     loading,
   } = useSyncExternalStore(subscribe, read, () => emptyContractDetails);
+  const loadInitialHistory = useCallback(
+    (refresh: boolean) => cache.loadHistory(cacheKey, contract.key, refresh),
+    [cache, cacheKey, contract.key]
+  );
   useEffect(() => {
     void cache.load(cacheKey, contract.key);
-  }, [cache, cacheKey, contract.key]);
+    // Prefetch independently: a history failure must not delay finances/contacts.
+    void loadInitialHistory(false).catch(() => {});
+  }, [cache, cacheKey, contract.key, loadInitialHistory]);
   const financial = contractFinancialView(details, finance);
   const amount = (value: number | null | undefined) =>
     value == null ? '-' : money(value);
@@ -191,11 +196,8 @@ export function RealContractDetails({
         overlayClassName="bg-black/60 supports-backdrop-filter:backdrop-blur-none"
         className="gap-0 overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-[min(1100px,94vw)]"
       >
-        <SheetHeader className="border-border shrink-0 border-b p-6 pr-12">
-          <span className="text-primary mb-2 text-xs font-medium">
-            Contrato real · UAU
-          </span>
-          <SheetTitle className="text-2xl font-semibold">
+        <SheetHeader className="border-border shrink-0 border-b px-5 py-4 pr-12">
+          <SheetTitle className="text-xl font-semibold">
             {contract.customer}
           </SheetTitle>
           <SheetDescription>
@@ -204,8 +206,8 @@ export function RealContractDetails({
             {contract.unit ? ' · ' + contract.unit : ''}
           </SheetDescription>
         </SheetHeader>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <div className="border-border grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-3 lg:grid-cols-6">
             {[
               {
                 label: 'Principal base vencido',
@@ -247,19 +249,16 @@ export function RealContractDetails({
               <div
                 key={label}
                 className={cn(
-                  'rounded-xl border p-4',
-                  danger
-                    ? 'border-red-500/15 bg-red-500/5'
-                    : 'border-border bg-muted/20'
+                  'min-w-0 px-3 py-2.5',
+                  danger ? 'bg-red-500/5' : 'bg-muted/20'
                 )}
               >
-                <p className="text-muted-foreground flex items-center gap-2 text-xs">
-                  <CircleDollarSign className="size-3.5" />
+                <p className="text-muted-foreground min-h-8 text-[10px] leading-4">
                   {label}
                 </p>
                 <p
                   className={cn(
-                    'mt-2 text-lg font-semibold tabular-nums',
+                    'mt-1 text-sm font-semibold break-words tabular-nums',
                     danger && 'text-red-700 dark:text-red-300'
                   )}
                 >
@@ -268,6 +267,7 @@ export function RealContractDetails({
               </div>
             ))}
           </div>
+          <ContractJourney contract={details ?? contract} setup={setup} />
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <span className="flex items-center gap-1.5">
               <CalendarDays className="size-3.5" />
@@ -396,7 +396,6 @@ export function RealContractDetails({
               </p>
             )}
           </section>
-          <ContractJourney contract={details ?? contract} setup={setup} />
           {details?.state === 'review' &&
             details.reason ===
               'Situação do contrato ou das parcelas precisa de conferência.' &&
@@ -414,9 +413,7 @@ export function RealContractDetails({
               <TabsTrigger value="installments">
                 Parcelas ({details ? financial.positions.length : '…'})
               </TabsTrigger>
-              <TabsTrigger value="history">
-                Histórico ({history?.length ?? '…'})
-              </TabsTrigger>
+              <TabsTrigger value="history">Histórico do cliente</TabsTrigger>
             </TabsList>
             <TabsContent value="installments">
               {descriptionError && (
@@ -651,6 +648,7 @@ export function RealContractDetails({
                 key={cacheKey}
                 contractKey={contract.key}
                 setup={setup}
+                loadInitialPage={loadInitialHistory}
               />
             </TabsContent>
           </Tabs>

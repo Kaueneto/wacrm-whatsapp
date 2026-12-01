@@ -1,6 +1,16 @@
 import type { CollectionContactOption } from './contact-options';
 import type { ContractFinance } from './contract-finance';
 import type { CollectionSnapshot } from './portfolio-types';
+import type { CustomerTimelineItem } from './customer-timeline';
+
+export interface CustomerHistoryPage {
+  items: CustomerTimelineItem[];
+  next: { before: string; beforeId: string } | null;
+  attendanceUpdatedAt: string | null;
+  attendanceFailed: boolean;
+  missingPerson: boolean;
+  hasLinkedContact: boolean;
+}
 
 export interface ContractHistoryItem {
   id: string;
@@ -44,6 +54,9 @@ interface Entry {
   snapshot: ContractDetailsSnapshot;
   expires: number;
   pending?: Promise<void>;
+  timeline?: CustomerHistoryPage;
+  timelineExpires?: number;
+  timelinePending?: Promise<CustomerHistoryPage>;
   listeners: Set<() => void>;
 }
 
@@ -80,7 +93,8 @@ export function createContractDetailsCache({
   function trim() {
     for (const [key, value] of entries) {
       if (entries.size <= limit) break;
-      if (!value.pending && !value.listeners.size) entries.delete(key);
+      if (!value.pending && !value.timelinePending && !value.listeners.size)
+        entries.delete(key);
     }
   }
   async function request(url: string) {
@@ -94,6 +108,32 @@ export function createContractDetailsCache({
     return body;
   }
   return {
+    loadHistory(
+      key: string,
+      contract: string,
+      refresh = false
+    ): Promise<CustomerHistoryPage> {
+      const value = entry(key);
+      if (value.timelinePending) return value.timelinePending;
+      if (!refresh && value.timeline && (value.timelineExpires ?? 0) > now())
+        return Promise.resolve(value.timeline);
+      // Opening the drawer and mounting its History tab share this request.
+      // Closing the drawer does not cancel the account-owned prefetch.
+      value.timelinePending = request(
+        '/api/integrations/uau/portfolio/timeline?' +
+          new URLSearchParams({ contract, source: 'all' })
+      )
+        .then((page: CustomerHistoryPage) => {
+          value.timeline = page;
+          value.timelineExpires = now() + ttl;
+          return page;
+        })
+        .finally(() => {
+          value.timelinePending = undefined;
+          trim();
+        });
+      return value.timelinePending;
+    },
     read: (key: string): ContractDetailsSnapshot =>
       entries.get(key)?.snapshot ?? emptyContractDetails,
     subscribe(key: string, listener: () => void) {

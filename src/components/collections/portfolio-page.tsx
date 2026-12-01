@@ -1568,7 +1568,7 @@ function PortfolioWorkspace({ section }: { section: PortfolioSection }) {
                   {columns.map((column) => (
                     <section
                       key={column.id}
-                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#050607]"
+                      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-200/70 p-2.5 dark:bg-[#292d33]"
                     >
                       <div className="shrink-0 px-1 pt-1 pb-4">
                         <div className="flex items-center gap-2">
